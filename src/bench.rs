@@ -41,7 +41,7 @@ pub enum Tier {
     /// The cases, 1000 generated programs and 1000 mutants: about 12,000 round trips
     Full,
     /// Quick's programs with their bytecode rewritten before the decompiler sees it (see
-    /// transform.rs), each profile at one of the four levels: robustness, scored on its own
+    /// transform.rs), each profile at one of the five levels: robustness, scored on its own
     HardQuick,
     /// Full's programs, rewritten the same way: about 12,000 round trips
     HardFull,
@@ -75,14 +75,14 @@ impl Tier {
 }
 
 // the profiles a tier runs every program at. Hard pairs each with a transform level, so every
-// optimization level meets two levels: x3 and x4 twice, x1 and x2 once. Obfuscated pairs each
+// optimization level meets two levels: x5 twice, the others once. Obfuscated pairs each
 // with an obfuscation level, so every optimization level meets two and every level two
 pub fn profiles(tier: Tier) -> Vec<Profile> {
     match tier {
         Tier::Quick | Tier::Full => Profile::ALL.to_vec(),
         Tier::HardQuick | Tier::HardFull => Profile::ALL
             .iter()
-            .zip([4, 2, 3, 1, 3, 4])
+            .zip([5, 2, 4, 1, 3, 5])
             .map(|(p, x)| Profile { extra: Extra { transform: x, ..p.extra }, ..*p })
             .collect(),
         Tier::Obfuscated => Profile::ALL

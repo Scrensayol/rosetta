@@ -19,8 +19,12 @@
 //    from keywords, non-identifiers, the globals the program uses and the names decompilers
 //    make up, often two live registers under one name; parameters, upvalues and functions get
 //    names too, and line info is scrambled
+// 5. and control flow no compiler writes: short blocks copied in where something jumps to them
+//    (loops rotated, branches that never meet again), returns merged into shared exits, and
+//    comparisons with constants through a scratch register
 //
-// ROSETTA_TRANSFORM_OFF=shift,insert,multret,junk,nop,jumpnext,blocks,branches,arith,protos,names,lies
+// ROSETTA_TRANSFORM_OFF=shift,insert,multret,junk,nop,jumpnext,blocks,branches,arith,protos,names,lies,
+// copies,exits
 // turns pieces off, and ROSETTA_TRANSFORM_ONLY=a-b rewrites only those functions, to find what
 // breaks a program or a decompiler
 
@@ -31,9 +35,9 @@ use crate::{
     rng::Rng,
 };
 
-pub const LEVELS: u8 = 4;
+pub const LEVELS: u8 = 5;
 // Bump when a rewrite changes: the hard tier's fingerprint includes it
-pub const VERSION: &str = "transform-3";
+pub const VERSION: &str = "transform-4";
 
 mod op {
     pub const NOP: u8 = 0;
@@ -572,8 +576,12 @@ fn constant(p: &mut Proto, c: Constant) -> Option<u16> {
 // Swaps instructions for others that do the same: JUMP for JUMPX, a conditional jump for its
 // opposite over a JUMP, MOVE for AND or OR of a register with itself, LOADN, LOADNIL and LOADB
 // for LOADK, arithmetic with a constant (but x ^ k) for LOADK into a scratch register and the
-// register form, and GETIMPORT for GETGLOBAL and a GETTABLEKS per name
-fn substitute(ins: Vec<Ins>, p: &mut Proto, rng: &mut Rng, scratch: Option<u8>) -> Vec<Ins> {
+// register form, and GETIMPORT for GETGLOBAL and a GETTABLEKS per name. From level 5 (deep), a
+// comparison with a constant as the constant loaded into a scratch register and compared with
+// JUMPIFEQ or JUMPIFNOTEQ (no __eq can run: one side is never a table or userdata). (Not a method
+// call without NAMECALL: calling a missing method errors differently, "attempt to call missing
+// method" against "attempt to call a nil value")
+fn substitute(ins: Vec<Ins>, p: &mut Proto, rng: &mut Rng, scratch: Option<u8>, deep: bool) -> Vec<Ins> {
     let s = spots(&ins);
     let mut picks = Vec::with_capacity(ins.len());
     for k in 0..ins.len() {
@@ -626,6 +634,24 @@ fn substitute(ins: Vec<Ins>, p: &mut Proto, rng: &mut Rng, scratch: Option<u8>) 
                     out.push(Ins { aux: Some(n), ..Ins::new(15, a, a, 0, line) });
                 }
                 Some(out)
+            }
+            // JUMPXEQKNIL, KB, KN, KS: jump if R(A) == the constant, or ~= with AUX's top bit
+            77..=80 if deep && s.writes[k] => {
+                let sc = scratch?;
+                let x = i.aux?;
+                let load = match i.op {
+                    77 => Ins::new(op::LOADNIL, sc, 0, 0, line),
+                    78 => Ins::new(op::LOADB, sc, (x & 1) as u8, 0, line),
+                    _ => {
+                        let kx = x & 0xff_ffff;
+                        if kx >= 32768 {
+                            return None;
+                        }
+                        Ins::ad(op::LOADK, sc, kx as i16, line)
+                    }
+                };
+                let cmp = if x >> 31 == 1 { 30 } else { 27 };
+                Some(vec![load, Ins { aux: Some(sc as u32), target: i.target, ..Ins::new(cmp, a, 0, 0, line) }])
             }
             _ => None,
         }
@@ -744,6 +770,96 @@ fn shuffle_blocks(ins: Vec<Ins>, rng: &mut Rng) -> Vec<Ins> {
     out
 }
 
+// Level 5: a jump to a short block becomes a copy of that block, which then goes on wherever the
+// block would have. A jump back to a loop's head becomes a copy of the head's test, so the loop is
+// rotated and has two tests; a jump to the code after an if/else becomes that code, so the branches
+// never meet again. Loop instructions, and anything that must stay at one place (a fast call's
+// fallback, a closure's captures), aren't copied
+fn duplicate_blocks(ins: Vec<Ins>, rng: &mut Rng) -> Vec<Ins> {
+    let n = ins.len();
+    let mut leader = vec![false; n + 1];
+    let mut glued = vec![false; n + 1];
+    leader[0] = true;
+    for (k, i) in ins.iter().enumerate() {
+        if let Some(t) = i.target {
+            if is_fastcall(i.op) || i.op == op::LOADB {
+                for p in k + 1..=t.min(n) {
+                    glued[p] = true;
+                }
+            } else {
+                leader[t] = true;
+                leader[k + 1] = true;
+            }
+        }
+        if ends_block(i.op) {
+            leader[k + 1] = true;
+        }
+        if i.op == op::CAPTURE || (k > 0 && ins[k - 1].op == op::NAMECALL) {
+            glued[k] = true;
+        }
+    }
+    // where the block starting at t ends (the next instruction that starts one)
+    let end_of = |t: usize| (t + 1..=n).find(|&p| p == n || (leader[p] && !glued[p])).unwrap_or(n);
+    let copyable = |i: &Ins| !matches!(i.op, op::FORNPREP | op::FORNLOOP | op::FORGLOOP | op::FORGPREP_INEXT | op::FORGPREP_NEXT | op::FORGPREP | op::PREPVARARGS);
+    let picks = (0..n).map(|_| rng.chance(55)).collect::<Vec<_>>();
+    replace(ins.clone(), |k, i| {
+        if !picks[k] || glued[k] || !matches!(i.op, op::JUMP | op::JUMPBACK | op::JUMPX) {
+            return None;
+        }
+        let t = i.target?;
+        if glued[t] {
+            return None;
+        }
+        let e = end_of(t);
+        if e - t > 6 || (t..e).contains(&k) || !ins[t..e].iter().all(copyable) {
+            return None;
+        }
+        let mut block = Vec::with_capacity(e - t + 1);
+        for b in &ins[t..e] {
+            let mut c = Ins { orig: None, local: None, ..b.clone() };
+            // jumps inside the block go to the copy's own instructions; the rest keep their
+            // targets (a jump to the block's start goes to the original)
+            if let Some(to) = b.target
+                && to > t
+                && to < e
+            {
+                c.target = None;
+                c.local = Some(to - t);
+            }
+            block.push(c);
+        }
+        let last = &ins[e - 1];
+        if !ends_block(last.op) {
+            if e >= n {
+                return None;
+            }
+            block.push(Ins::jump(op::JUMP, 0, e, last.lines.1));
+        }
+        Some(block)
+    })
+}
+
+// Level 5: returns that are word for word the same become jumps to one of them, so a function
+// has one shared exit instead of a return where each return statement was
+fn merge_returns(ins: Vec<Ins>, rng: &mut Rng) -> Vec<Ins> {
+    let mut first: HashMap<u32, Vec<usize>> = HashMap::new();
+    for (k, i) in ins.iter().enumerate() {
+        if i.op == op::RETURN {
+            first.entry(i.word).or_default().push(k);
+        }
+    }
+    let mut to = vec![None; ins.len()];
+    for ks in first.values().filter(|ks| ks.len() > 1) {
+        let keep = *rng.pick(ks);
+        for &k in ks {
+            if k != keep && rng.chance(70) {
+                to[k] = Some(keep);
+            }
+        }
+    }
+    replace(ins, |k, i| to[k].map(|t| vec![Ins { target: Some(t), ..Ins::new(op::JUMP, 0, 0, 0, i.lines.0) }]))
+}
+
 fn off(piece: &str) -> bool {
     std::env::var("ROSETTA_TRANSFORM_OFF").is_ok_and(|v| v.split(',').any(|p| p == piece))
 }
@@ -773,7 +889,7 @@ fn transform_proto(p: &mut Proto, rng: &mut Rng, level: u8) -> Result<(), String
     // instructions swapped for others that do the same, from level 2
     if level >= 2 && !off("subst") {
         let mut r = Rng::new(rng.next());
-        ins = substitute(ins, p, &mut r, scratch);
+        ins = substitute(ins, p, &mut r, scratch, level >= 5);
     }
     let consts = consts_of(p);
 
@@ -839,6 +955,18 @@ fn transform_proto(p: &mut Proto, rng: &mut Rng, level: u8) -> Result<(), String
     // order, which is layout order only until they move
     if level >= 2 && !off("blocks") {
         ins = shuffle_blocks(ins, rng);
+    }
+    // level 5: short blocks copied where something jumps to them, then shared exits (blocks
+    // having moved, the copies take the jumps that glue them as well)
+    if level >= 5 {
+        if !off("copies") {
+            let mut r = Rng::new(rng.next());
+            ins = duplicate_blocks(ins, &mut r);
+        }
+        if !off("exits") {
+            let mut r = Rng::new(rng.next());
+            ins = merge_returns(ins, &mut r);
+        }
     }
 
     // lay it out, and carry along everything that names a pc

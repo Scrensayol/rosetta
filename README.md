@@ -116,10 +116,12 @@ from quick and full.
 | x2 | + shuffled registers, equivalent instruction swaps, shuffled basic blocks, no local debug info |
 | x3 | + opaque always-taken branches guarding junk, shuffled functions, no upvalue names |
 | x4 | + debug info that lies: every register named over ranges that mean nothing, with keywords, non-identifiers, the program's own globals and decompiler-style names like `v1`, often two live registers under one name; fake parameter, upvalue and function names; scrambled line info |
+| x5 | + control flow no compiler writes: short blocks copied in wherever something jumps to them (loops rotated so the test runs in two places, if/else branches that never meet again), returns merged into shared exits, comparisons with constants through a scratch register |
 
-Each hard profile runs at one level: `O0g1+x4`, `O1g1+x2`, `O2g1+x3`, `O0g2+x1`, `O1g2+x3`,
-`O2g2+x4`. None of the lies change what a program does, which the round trip checks, so a
-decompiler that trusts debug info has to check it against the code first.
+Each hard profile runs at one level: `O0g1+x5`, `O1g1+x2`, `O2g1+x4`, `O0g2+x1`, `O1g2+x3`,
+`O2g2+x5`. None of this changes what a program does, which the round trip checks: a decompiler
+that trusts debug info has to check it against the code first, and one that recognizes the
+compiler's shapes instead of following the control flow has nothing to recognize at x5.
 
 ### The obfuscated tier
 
