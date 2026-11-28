@@ -23,7 +23,8 @@ and every decompiler gets the same bytes.
 "Does the same thing" means four things match: everything it prints, in order; how it ends
 (returns, or errors with which message, or runs out of time); every global it creates, changes
 or removes, and every field it changes in a table that was already there (the standard library
-included), compared all the way down; and what the main chunk returns. Line numbers in error
+included), compared all the way down, and what changed in the Roblox world it runs in (see
+below); and what the main chunk returns. Line numbers in error
 messages and heap addresses are normalized away, since a faithful decompile can't keep them.
 
 Passes also get a stricter, separate check: whether the output made the same calls that change
@@ -37,11 +38,33 @@ refusing 1% is far better than being quietly wrong 1% of the time. Passes are al
 against the source for readability (token similarity, size, locals, nesting, added endless loops,
 recovered names). No model is in the loop.
 
+## The Roblox environment
+
+Every program runs inside a deterministic stand-in for Roblox ([src/roblox.luau](src/roblox.luau)),
+so real Roblox code runs the way it would in a game:
+
+- `game` and its services, with Instances that have properties, events, attributes and tags, and
+  that error the way Roblox does on a bad member or a bad value;
+- `task`, `wait` and signals on a virtual clock that moves in 1/60 s frames;
+- Vector3 (Luau's own vector type, with `Vector3.new` compiled as the vector constructor, as on
+  Roblox), CFrame, Color3, UDim2 and Enum;
+- TweenService, DataStoreService (in memory, with a request that fails now and then), HttpService's
+  JSON and CollectionService.
+
+The world tells the same story every run: Player1 is there from the start, Player2 joins at 1 s
+and leaves at 3 s, E is pressed at 1.5 s and the mouse clicked at 2 s. The main chunk runs as a
+thread, so it can yield, and the scheduler then runs whatever it left behind for up to two
+virtual minutes, then `BindToClose`. What changed in the game tree and the data stores is part
+of what has to match. It isn't Roblox, but it doesn't have to be: the original and the decompile
+run in the same one.
+
 ## Programs
 
 - **cases/**: hand-written programs aimed at what decompilers get wrong: inlining, loop exits,
   upvalues, NaN and number edges, precedence, deep nesting, metamethods, `getfenv`, type
-  syntax, register limits and more. New edge cases are welcome.
+  syntax, register limits and more, plus Roblox-shaped scripts (`roblox_*`: leaderstats with a
+  data store, tweens, a round loop, CFrame math, remotes, CollectionService components, input and
+  UI). New edge cases are welcome.
 - **libraries/**: real open-source libraries (middleclass, inspect, json.lua, lume, tween.lua,
   LibDeflate). Only the library is decompiled, then its own test suite runs against the output.
   See [libraries/README.md](libraries/README.md).

@@ -113,7 +113,12 @@ impl fmt::Display for Profile {
 
 pub fn compile(source: &str, profile: Profile) -> Result<Vec<u8>, String> {
     let pick = |names: &[&'static str], mask: u32| names.iter().enumerate().filter(|(i, _)| mask >> i & 1 == 1).map(|(_, n)| *n).collect::<Vec<_>>();
-    let mut compiler = Compiler::new().set_optimization_level(profile.opt).set_debug_level(profile.debug);
+    // Vector3.new is the vector constructor, as Roblox compiles it: constant vectors fold
+    let mut compiler = Compiler::new()
+        .set_optimization_level(profile.opt)
+        .set_debug_level(profile.debug)
+        .set_vector_ctor("Vector3.new")
+        .set_vector_type("Vector3");
     let extra = profile.extra;
     if !extra.is_default() {
         compiler = compiler
@@ -264,6 +269,8 @@ pub struct Library {
 }
 
 const BUSTED: &str = include_str!("busted.luau");
+// the Roblox environment every program runs in (see roblox.luau)
+pub const ROBLOX: &str = include_str!("roblox.luau");
 
 impl Library {
     pub fn new(name: &str, spec: &str) -> Result<Library, String> {
@@ -295,6 +302,8 @@ pub fn run_with(bytecode: &[u8], library: Option<&Library>) -> Observation {
                 .map(|v| match v {
                     // bytes as they are: decompilers get compared on values, not on UTF-8
                     mlua::Value::String(s) => String::from_utf8_lossy(&s.as_bytes()).into_owned(),
+                    // as Luau's tostring writes it, which is how Roblox prints a Vector3
+                    mlua::Value::Vector(v) => [v.x(), v.y(), v.z()].map(float_text).join(", "),
                     v => v.to_string().unwrap_or_else(|e| format!("<{e}>")),
                 })
                 .collect::<Vec<_>>();
@@ -304,6 +313,15 @@ pub fn run_with(bytecode: &[u8], library: Option<&Library>) -> Observation {
         .unwrap()
     };
     lua.globals().set("print", print).unwrap();
+
+    // the Roblox environment first, so what it uses itself is the untraced library, and before
+    // the step budget starts: setting up the world isn't the program's work
+    static ROBLOX_CODE: std::sync::OnceLock<Vec<u8>> = std::sync::OnceLock::new();
+    let roblox = ROBLOX_CODE.get_or_init(|| compile(ROBLOX, Profile::new(1, 1)).expect("the Roblox environment compiles"));
+    let hooks = lua.load(&roblox[..]).set_mode(ChunkMode::Binary).set_name("=roblox").call::<mlua::Table>(()).expect("the Roblox environment runs");
+    lua.set_type_metatable::<mlua::Vector>(Some(hooks.get::<mlua::Table>("vectorMeta").unwrap()));
+    let run = hooks.get::<mlua::Function>("run").unwrap();
+    let dump = hooks.get::<mlua::Function>("dump").unwrap();
 
     let budget = if library.is_some() { LIBRARY_STEP_BUDGET } else { STEP_BUDGET };
     {
@@ -348,10 +366,25 @@ pub fn run_with(bytecode: &[u8], library: Option<&Library>) -> Observation {
 
     let mut returned = Vec::new();
     let before = Snapshot::take(&lua);
+    let tree_before = dump.call::<Vec<String>>(()).unwrap_or_default();
+    // the main chunk runs as a thread under the environment's scheduler, which then runs
+    // whatever it scheduled: run gives back true and the chunk's results, or false and its error
+    let finish = |values: MultiValue| -> mlua::Result<Vec<mlua::Value>> {
+        let mut values = values.into_iter();
+        match values.next() {
+            Some(mlua::Value::Boolean(true)) => Ok(values.collect()),
+            _ => {
+                let text = values.next().and_then(|v| v.to_string().ok()).unwrap_or_default();
+                Err(mlua::Error::RuntimeError(if text == "not enough memory" { OUT_OF_MEMORY.to_string() } else { text }))
+            }
+        }
+    };
     let result = match library {
-        None => lua.load(bytecode).set_mode(ChunkMode::Binary).set_name("=prog").call::<MultiValue>(()).map(|values| {
-            returned = values.into_iter().collect();
-        }),
+        None => (|| {
+            let main = lua.load(bytecode).set_mode(ChunkMode::Binary).set_name("=prog").into_function()?;
+            returned = finish(run.call::<MultiValue>(main)?)?;
+            Ok(())
+        })(),
         Some(library) => (|| {
             // require knows only the library, so a library probing for optional modules
             // (inspect looks for string.buffer) gets the error a missing module gives
@@ -366,7 +399,8 @@ pub fn run_with(bytecode: &[u8], library: Option<&Library>) -> Observation {
             lua.globals().set("require", require)?;
             let module = lua.load(bytecode).set_mode(ChunkMode::Binary).set_name("=prog").call::<mlua::Value>(())?;
             modules.raw_set(library.name.as_str(), module)?;
-            lua.load(&library.tests[..]).set_mode(ChunkMode::Binary).set_name("=tests").exec()
+            let tests = lua.load(&library.tests[..]).set_mode(ChunkMode::Binary).set_name("=tests").into_function()?;
+            finish(run.call::<MultiValue>(tests)?).map(|_| ())
         })(),
     };
     let ending = if steps.get() > budget {
@@ -391,6 +425,15 @@ pub fn run_with(bytecode: &[u8], library: Option<&Library>) -> Observation {
         Ending::Errored(e) if e == OUT_OF_MEMORY => Vec::new(),
         _ => {
             let mut state = before.changes(&lua);
+            // and what changed in the game tree and the data stores
+            let tree = dump.call::<Vec<String>>(()).unwrap_or_default();
+            // a line per instance, by its path: one that changed shows as it is now, one that's
+            // gone as it was
+            let path = |l: &String| l.split(' ').next().unwrap_or_default().to_string();
+            let old = tree_before.iter().collect::<std::collections::HashSet<_>>();
+            let new_paths = tree.iter().map(path).collect::<std::collections::HashSet<_>>();
+            state.extend(tree.iter().filter(|l| !old.contains(l)).map(|l| format!("game: {}", normalize(l, &mut addresses))));
+            state.extend(tree_before.iter().filter(|l| !new_paths.contains(&path(l))).map(|l| format!("game, gone: {}", normalize(l, &mut addresses))));
             state.extend(returned.iter().map(|v| format!("return: {}", describe(v))));
             state
         }
@@ -424,6 +467,17 @@ fn shallow(value: &mlua::Value) -> String {
 }
 
 // numbers the way the prelude's describe writes them: nan and -0 spelled out
+// a vector's component, a 32-bit float, in the fewest digits that read back as it
+fn float_text(c: f32) -> String {
+    if c.is_nan() {
+        "nan".into()
+    } else if c == 0.0 && c.is_sign_negative() {
+        "-0".into()
+    } else {
+        format!("{c}")
+    }
+}
+
 fn number_text(value: &mlua::Value) -> String {
     match value {
         mlua::Value::Number(n) if n.is_nan() => "nan".into(),

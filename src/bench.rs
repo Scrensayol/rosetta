@@ -381,6 +381,8 @@ fn fingerprint(tier: Tier, sections: &[Section]) -> String {
     feed(SUITE);
     feed(tier.name());
     feed(LUAU);
+    // the environment programs run in is part of what they do
+    feed(crate::luau::ROBLOX);
     if matches!(tier, Tier::HardQuick | Tier::HardFull) {
         feed(crate::transform::VERSION);
     }
