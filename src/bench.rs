@@ -81,16 +81,18 @@ impl Tier {
 }
 
 // the profiles a tier runs every program at. Hard pairs each with a transform level, so every
-// optimization level meets two levels: x5 twice, the others once. Obfuscated pairs each
+// optimization level meets two levels: x5 twice, the others once. O1g1 and O0g2 are stripped to
+// O1g0 and O0g0 there, so each debug level runs twice. Obfuscated pairs each
 // with an obfuscation level: every optimization level meets two, Prometheus's strong level and
 // Hercules (3 and 4) twice, its weak and medium ones once
 pub fn profiles(tier: Tier) -> Vec<Profile> {
     match tier {
         Tier::Quick | Tier::Full => Profile::ALL.to_vec(),
+        // two of them stripped (debug level 0: no names, no line info at all), as some dumps are
         Tier::HardQuick | Tier::HardFull => Profile::ALL
             .iter()
-            .zip([5, 2, 4, 1, 3, 5])
-            .map(|(p, x)| Profile { extra: Extra { transform: x, ..p.extra }, ..*p })
+            .zip([(5, 1), (2, 0), (4, 1), (1, 0), (3, 2), (5, 2)])
+            .map(|(p, (x, debug))| Profile { debug, extra: Extra { transform: x, ..p.extra }, ..*p })
             .collect(),
         Tier::Obfuscated => Profile::ALL
             .iter()
