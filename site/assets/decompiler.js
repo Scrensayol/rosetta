@@ -13,7 +13,8 @@ const shortDate = s => s ? new Date(s).toLocaleDateString(undefined, { year: "nu
 const resultHref = r => `result?r=${encodeURIComponent(r.file.replace(/\.json$/, ""))}`;
 // a suite by name: each tier of one has its own hash; an archived result sits in a folder named after its suite
 const suiteOf = (r, index) => r.archived ? r.file.split("/")[0] : index.suites[r.hash]?.name || r.hash;
-const TIER_ORDER = ["quick", "full", "hard-quick", "hard-full"];
+const TIER_ORDER = ["quick", "full", "hard-quick", "hard-full", "obfuscated"];
+const tierRank = t => TIER_ORDER.includes(t) ? TIER_ORDER.indexOf(t) : TIER_ORDER.length;
 // a logo is a file in assets/logos/, shown as an image (an svg there can't run anything)
 const localLogo = p => /^assets\/logos\/[\w.-]+\.(svg|png)$/.test(p || "") ? p : null;
 const logoImg = (p, alt, cls) => localLogo(p) ? `<img class="${cls}" src="${esc(p)}" alt="${esc(alt)}" loading="lazy">` : "";
@@ -62,7 +63,7 @@ function history(runs, index, from) {
 		groups.get(s).push(r);
 	}
 	return [...groups].map(([suite, rs], gi) => {
-		rs.sort((a, b) => TIER_ORDER.indexOf(a.tier) - TIER_ORDER.indexOf(b.tier) || b.created.localeCompare(a.created));
+		rs.sort((a, b) => tierRank(a.tier) - tierRank(b.tier) || b.created.localeCompare(a.created));
 		const live = rs.some(r => !r.archived);
 		const open = live || rs.some(r => r.file === from);
 		return `<details class="section dc-suite rise" style="--i:${gi * 3 + 4}"${open ? " open" : ""}>

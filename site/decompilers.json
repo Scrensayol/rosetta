@@ -104,6 +104,9 @@
 		"access": "self-hosted",
 		"pricing": { "model": "free" }
 	},
+	"oracle": {
+		"access": "web"
+	},
 	"sunberry": {
 		"by": { "name": "Scrensayol", "url": "https://github.com/Scrensayol" },
 		"about": "an open-source luau decompiler with a core written from scratch.",
