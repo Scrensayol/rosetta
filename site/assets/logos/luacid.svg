@@ -1,0 +1,47 @@
+<svg viewBox="0 0 212 212" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Luacid">
+  <mask id="luacid-crescent" style="mask-type:luminance" maskUnits="userSpaceOnUse" x="0" y="0" width="212" height="202">
+    <path d="M90 202C139.706 202 180 161.706 180 112C180 62.2944 139.706 22 90 22C40.2944 22 0 62.2944 0 112C0 161.706 40.2944 202 90 202Z" fill="white"/>
+    <path d="M128 168C174.392 168 212 130.392 212 84C212 37.6081 174.392 0 128 0C81.6081 0 44 37.6081 44 84C44 130.392 81.6081 168 128 168Z" fill="black"/>
+  </mask>
+  <g transform="translate(16.8 -20.4286) scale(1.07143)">
+    <g mask="url(#luacid-crescent)">
+      <path d="M60 92L180 112L153.6 175.6L60 92Z" fill="url(#facet-a)" stroke="white" stroke-opacity=".2" stroke-width=".75"/>
+      <path d="M60 92L153.6 175.6L90 202L60 92Z" fill="url(#facet-b)" stroke="white" stroke-opacity=".2" stroke-width=".75"/>
+      <path d="M60 92L90 202L26.4 175.6L60 92Z" fill="url(#facet-c)" stroke="white" stroke-opacity=".2" stroke-width=".75"/>
+      <path d="M60 92L26.4 175.6L0 112L60 92Z" fill="url(#facet-d)" stroke="white" stroke-opacity=".2" stroke-width=".75"/>
+      <path d="M60 92L0 112L26.4 48.4L60 92Z" fill="url(#facet-e)" stroke="white" stroke-opacity=".2" stroke-width=".75"/>
+      <path d="M60 92L26.4 48.4L90 22L60 92Z" fill="url(#facet-f)" stroke="white" stroke-opacity=".2" stroke-width=".75"/>
+      <path d="M60 92L153.6 48.4L180 112L60 92Z" fill="url(#facet-g)" stroke="white" stroke-opacity=".2" stroke-width=".75"/>
+    </g>
+  <g fill="url(#star-fill)">
+    <path d="M126 59L139 72L126 85L113 72Z"/>
+    <path d="M158 49L166 57L158 65L150 57Z"/>
+  </g>
+  </g>
+  <defs>
+    <linearGradient id="facet-a" x1="60" y1="92" x2="166.8" y2="143.8" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#64BAFF"/><stop offset="1" stop-color="#2A9DFF"/>
+    </linearGradient>
+    <linearGradient id="facet-b" x1="60" y1="92" x2="121.8" y2="188.8" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#52B1FF"/><stop offset="1" stop-color="#1994FF"/>
+    </linearGradient>
+    <linearGradient id="facet-c" x1="60" y1="92" x2="58.2" y2="188.8" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#3FA8FF"/><stop offset="1" stop-color="#157CFF"/>
+    </linearGradient>
+    <linearGradient id="facet-d" x1="60" y1="92" x2="13.2" y2="143.8" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#48ACFF"/><stop offset="1" stop-color="#1E83FF"/>
+    </linearGradient>
+    <linearGradient id="facet-e" x1="60" y1="92" x2="13.2" y2="80.2" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#5CB6FF"/><stop offset="1" stop-color="#2A9DFF"/>
+    </linearGradient>
+    <linearGradient id="facet-f" x1="60" y1="92" x2="58.2" y2="35.2" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#73C2FF"/><stop offset="1" stop-color="#42A7FF"/>
+    </linearGradient>
+    <linearGradient id="facet-g" x1="60" y1="92" x2="166.8" y2="80.2" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#82CAFF"/><stop offset="1" stop-color="#55B1FF"/>
+    </linearGradient>
+    <linearGradient id="star-fill" x1="112" y1="48" x2="166" y2="112" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#9BD7FF"/><stop offset="1" stop-color="#3FA8FF"/>
+    </linearGradient>
+  </defs>
+</svg>

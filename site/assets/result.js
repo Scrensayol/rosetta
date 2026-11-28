@@ -264,6 +264,8 @@ function sidePanel(data, check, bytes, source) {
 			<div class="track2"><i data-w="${pct(by[l])}%"></i></div></div>`).join("")}</div>
 			<p class="note">${obfuscated ? "each program was obfuscated as source at these levels before compiling: see the readme's obfuscated tier." : "the bytecode each decompiler got was rewritten to do exactly the same thing at these levels: see the readme's hard tier."}</p></div>`;
 	}
+	// the decompiler's own page; an official result says which run to mark in its history
+	const dcHref = `decompiler?name=${encodeURIComponent(data.decompiler.name)}${params.get("r") ? `&from=${encodeURIComponent(params.get("r"))}` : ""}`;
 	const shareable = check.state !== "verified" && !params.get("rubis");
 	return `
 		<div class="card edge ${check.state}">
@@ -272,7 +274,7 @@ function sidePanel(data, check, bytes, source) {
 			<div class="score"><b>${data.score.passed.toLocaleString()}</b> / ${data.score.total.toLocaleString()}</div>
 			${verdictLine}${callsLine}
 			<div class="meta">
-				<div>${icon("chip")}decompiler<span>${esc(data.decompiler.name)}${data.decompiler.version ? ` <span class="keep" style="color:var(--text-muted);font-weight:400">${esc(data.decompiler.version)}</span>` : ""}</span></div>
+				<div>${icon("chip")}decompiler<span><a class="dc-open" href="${esc(dcHref)}" title="who makes it, where to get it, and its history">${esc(data.decompiler.name)}${data.decompiler.version ? ` <span class="keep" style="color:var(--text-muted);font-weight:400">${esc(data.decompiler.version)}</span>` : ""}${icon("info")}</a></span></div>
 				${data.decompiler.options ? `<div>${icon("layers")}options<span class="keep" style="font-weight:400">${esc(data.decompiler.options)}</span></div>` : ""}
 				<div>${icon("clock")}time taken (seconds)<span>${Number(data.seconds).toFixed(2)}</span></div>
 				<div>${icon("layers")}suite<span>${esc(data.suite.name)} ${esc(data.suite.tier)}</span></div>
@@ -290,6 +292,7 @@ function sidePanel(data, check, bytes, source) {
 		</div>
 		${levelCard}
 		${quality}
+		<a class="btn" href="${esc(dcHref)}">${icon("info")}about ${esc(data.decompiler.name)}</a>
 		<button class="btn" data-download>${icon("download")}download json</button>
 		${shareable ? `<button class="btn" data-share title="uploads this result to rubis.app, where anyone with the link can read it">${icon("link")}<span>upload &amp; copy link</span></button>` : ""}
 		${params.get("rubis") ? `<button class="btn" data-copy>${icon("link")}<span>copy link</span></button>` : ""}
