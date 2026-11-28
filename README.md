@@ -76,7 +76,7 @@ Other commands: `check` (cases only), `fuzz`, `mutate`, `gen`, `compile`, `trans
 `library-check`, `gallery`, plus `--reduce` to shrink a failing program and
 `--baseline` for CI. `rosetta help` lists them all.
 
-The suite is pinned as `rosetta-4` (Luau 0.747): which programs run and how is hashed, so two
+The suite is pinned as `rosetta-5` (Luau 0.747): which programs run and how is hashed, so two
 results with the same hash ran the same programs.
 
 ### The hard tiers
@@ -92,6 +92,11 @@ from quick and full.
 | x1 | shifted registers, no-ops, jumps to the next instruction, unreachable junk |
 | x2 | + shuffled registers, equivalent instruction swaps, shuffled basic blocks, no local debug info |
 | x3 | + opaque always-taken branches guarding junk, shuffled functions, no upvalue names |
+| x4 | + debug info that lies: every register named over ranges that mean nothing, with keywords, non-identifiers, the program's own globals and decompiler-style names like `v1`, often two live registers under one name; fake parameter, upvalue and function names; scrambled line info |
+
+Each hard profile runs at one level: `O0g1+x4`, `O1g1+x2`, `O2g1+x3`, `O0g2+x1`, `O1g2+x3`,
+`O2g2+x4`. None of the lies change what a program does, which the round trip checks, so a
+decompiler that trusts debug info has to check it against the code first.
 
 ### The obfuscated tier
 
@@ -103,7 +108,7 @@ fixed seed ([src/obfuscate.rs](src/obfuscate.rs)). Both run inside Rosetta, so n
 installed. The decompiler gets the obfuscated program's bytecode and has to give back something
 that still prints what it printed: nobody has to deobfuscate anything, but the obfuscator's VM,
 decoders and flattened control flow all have to survive. A program the obfuscator breaks counts
-as unusable: in rosetta-4, 140, 135 and 135 of the 148 survive o1, o2 and o3, and o2 and o3 turn
+as unusable: in rosetta-4 and 5, 140, 135 and 135 of the 148 survive o1, o2 and o3, and o2 and o3 turn
 a program of a few kilobytes into about 780 KB. `rosetta obfuscate-check` shows how many survive at each level, and
 `rosetta obfuscate <file> --level N` prints what a program becomes.
 

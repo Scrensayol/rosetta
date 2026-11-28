@@ -15,8 +15,12 @@
 // 3. and branches that always go one way guard junk: a scratch register loaded with a boolean
 //    and tested, or b <= a * a worked out at run time; functions are shuffled in the chunk, and
 //    upvalue names go too
+// 4. and debug info that lies: names for every register over ranges that mean nothing, picked
+//    from keywords, non-identifiers, the globals the program uses and the names decompilers
+//    make up, often two live registers under one name; parameters, upvalues and functions get
+//    names too, and line info is scrambled
 //
-// ROSETTA_TRANSFORM_OFF=shift,insert,multret,junk,nop,jumpnext,blocks,branches,arith,protos,names
+// ROSETTA_TRANSFORM_OFF=shift,insert,multret,junk,nop,jumpnext,blocks,branches,arith,protos,names,lies
 // turns pieces off, and ROSETTA_TRANSFORM_ONLY=a-b rewrites only those functions, to find what
 // breaks a program or a decompiler
 
@@ -27,9 +31,9 @@ use crate::{
     rng::Rng,
 };
 
-pub const LEVELS: u8 = 3;
+pub const LEVELS: u8 = 4;
 // Bump when a rewrite changes: the hard tier's fingerprint includes it
-pub const VERSION: &str = "transform-2";
+pub const VERSION: &str = "transform-3";
 
 mod op {
     pub const NOP: u8 = 0;
@@ -962,7 +966,104 @@ pub fn apply_counted(bytecode: &[u8], level: u8) -> Result<(Vec<u8>, usize, usiz
             }
         }
     }
+    if level >= 4 && !off("lies") {
+        lie(&mut chunk, &mut rng);
+    }
     Ok((chunk.write(), done, chunk.protos.len()))
+}
+
+// names a decompiler can't take at face value: keywords, ones that aren't identifiers at all,
+// the globals and libraries a program reaches for, and the names decompilers make up for
+// locals they can't name
+const LIES: &[&str] = &[
+    "and", "break", "do", "else", "elseif", "end", "false", "for", "function", "if", "in", "local", "nil", "not", "or", "repeat", "return", "then", "true", "until", "while",
+    "", "1st", "two words", "a-b", "a.b", "a:b", "x[1]", "--", "\"", "café", "_G.x", "...",
+    "print", "error", "pcall", "type", "typeof", "tostring", "tonumber", "select", "next", "pairs", "ipairs", "setmetatable", "getmetatable", "rawget", "rawset", "getfenv", "unpack", "assert",
+    "table", "string", "math", "coroutine", "buffer", "bit32", "utf8", "vector", "_G", "_ENV", "_VERSION", "self",
+    "v0", "v1", "v2", "v3", "l_1", "l_2", "var0", "var1", "arg0", "arg1", "upval0", "upvalue0", "a", "b", "i", "k", "v", "_", "f", "t", "x",
+];
+
+// level 4: debug info that lies, on top of level 3 having thrown the real names away. Every
+// register gets local entries with names from LIES or from the chunk's own strings, over ranges
+// that have nothing to do with where it really holds a value, two registers often share a name
+// while both are live, parameters and upvalues get names too, named functions get new ones, and
+// line info is scrambled. None of it changes what the program does (only debug.info and
+// tracebacks read any of it, and the round trip checks the rewrite still does the same thing),
+// so a decompiler that trusts it blindly gives back code that doesn't compile or means
+// something else
+fn lie(chunk: &mut Chunk, rng: &mut Rng) {
+    // the chunk's identifier-like strings: globals, fields, method names
+    let mut pool = chunk
+        .strings
+        .iter()
+        .filter_map(|s| std::str::from_utf8(s).ok())
+        .filter(|s| !s.is_empty() && s.len() <= 24 && s.bytes().all(|b| b == b'_' || b.is_ascii_alphanumeric()) && !s.as_bytes()[0].is_ascii_digit())
+        .map(str::to_owned)
+        .collect::<Vec<_>>();
+    pool.sort();
+    pool.dedup();
+    pool.extend(LIES.iter().map(|s| s.to_string()));
+    let mut index = chunk.strings.iter().enumerate().map(|(k, s)| (s.clone(), k as u32 + 1)).collect::<HashMap<_, _>>();
+    let mut intern = |chunk: &mut Chunk, name: &str| -> u32 {
+        *index.entry(name.as_bytes().to_vec()).or_insert_with(|| {
+            chunk.strings.push(name.as_bytes().to_vec());
+            chunk.strings.len() as u32
+        })
+    };
+    for id in 0..chunk.protos.len() {
+        let mut r = Rng::new(rng.next());
+        let p = &chunk.protos[id];
+        // where instructions start, so no range starts or ends inside one's AUX word
+        let mut starts = Vec::new();
+        let mut pc = 0;
+        while pc < p.code.len() {
+            starts.push(pc as u32);
+            pc += if has_aux(p.code[pc] as u8) { 2 } else { 1 };
+        }
+        let n = p.code.len() as u32;
+        if starts.is_empty() {
+            continue;
+        }
+        let (params, regs, ups) = (p.num_params, p.max_stack, p.num_upvalues);
+        let mut locals = Vec::new();
+        for reg in 0..regs {
+            if reg < params {
+                // a parameter is live from the first instruction to the last
+                locals.push((0, n, reg, r.pick(&pool).clone()));
+                continue;
+            }
+            for _ in 0..r.range(0, 3) {
+                let s = r.below(starts.len());
+                let start = starts[s];
+                let end = starts.get(s + 1 + r.below(starts.len() - s)).copied().unwrap_or(n);
+                let name = r.pick(&pool).clone();
+                // and now and then another register goes by the same name at the same time
+                if regs > 1 && r.chance(30) {
+                    let other = (reg + 1 + r.below(regs as usize - 1) as u8) % regs;
+                    locals.push((start, end, other, name.clone()));
+                }
+                locals.push((start, end, reg, name));
+            }
+        }
+        // in the order the compiler writes them
+        locals.sort_by_key(|l| (l.0, l.2));
+        let locals = locals.into_iter().map(|(start, end, reg, name)| crate::chunk::LocalVar { name: intern(chunk, &name), start, end, reg }).collect::<Vec<_>>();
+        let upvalues = (0..ups).map(|_| r.pick(&pool).clone()).collect::<Vec<_>>();
+        let upvalues = upvalues.iter().map(|name| intern(chunk, name)).collect::<Vec<_>>();
+        let rename = (chunk.protos[id].debug_name != 0 || r.chance(30)) && id as u32 != chunk.main;
+        let debug_name = rename.then(|| r.pick(&pool).clone()).map(|name| intern(chunk, &name));
+        let p = &mut chunk.protos[id];
+        p.debug = Some(crate::chunk::Debug { locals, upvalues });
+        if let Some(name) = debug_name {
+            p.debug_name = name;
+        }
+        if let Some(lines) = &mut p.lines {
+            for line in lines.iter_mut() {
+                *line = r.range(1, 40000) as i32;
+            }
+            p.line_defined = r.range(1, 40000) as u32;
+        }
+    }
 }
 
 // a new order for the functions in the chunk, each still after the ones it makes closures of

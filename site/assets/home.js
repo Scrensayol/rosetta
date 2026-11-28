@@ -50,7 +50,7 @@ async function board() {
 	el.innerHTML = `
 		<div class="board-head"><h3>suite <span class="keep">${esc(suite)}</span>${old ? ' <small class="dim">archived</small>' : ""}</h3>
 			<div class="chips">${suites.length > 1 ? suites.map(s => `<button class="chip ${s === suite ? "on" : ""}" data-suite="${esc(s)}">${esc(s)}</button>`).join("") + '<span class="chip-gap"></span>' : ""}${tiers.map(t => `<button class="chip ${t === tier ? "on" : ""}" data-tier="${t}">${t}</button>`).join("")}</div></div>
-		${tier.startsWith("hard") ? x3(rows) : ""}
+		${tier.startsWith("hard") ? topLevel(rows) : ""}
 		<table>
 			<thead><tr><th class="rank">#</th><th>decompiler</th><th class="meter">round trips passed</th>
 				<th class="num">wrong</th><th class="num hide-sm">refused</th>${rows.some(r => r.same_calls) ? '<th class="num hide-sm" title="of the passes, how many also changed the same things through the same calls (table.insert, setmetatable, coroutines...) in the same order">same calls</th>' : ""}<th class="num hide-sm">time</th></tr></thead>
@@ -79,15 +79,17 @@ async function board() {
 }
 board();
 
-// the hard tier's top level: cleared means every one of its round trips passed
-function x3(rows) {
-	const at3 = rows.filter(r => r.levels?.["3"]?.total);
-	const cleared = at3.filter(r => r.levels["3"].passed === r.levels["3"].total);
-	const best = at3.slice().sort((a, b) => b.levels["3"].passed - a.levels["3"].passed)[0];
+// the hard tier's top level (x3 in older suites, x4 from rosetta-5): cleared means every one of
+// its round trips passed
+function topLevel(rows) {
+	const top = String(Math.max(0, ...rows.flatMap(r => Object.keys(r.levels || {}).filter(k => /^\d+$/.test(k)).map(Number))));
+	const at = rows.filter(r => r.levels?.[top]?.total);
+	const cleared = at.filter(r => r.levels[top].passed === r.levels[top].total);
+	const best = at.slice().sort((a, b) => b.levels[top].passed - a.levels[top].passed)[0];
 	if (cleared.length) {
-		return `<div class="board-callout cleared">${icon("check")}<span><b>x3 cleared</b> by ${cleared.map(r => esc(r.decompiler)).join(", ")}</span></div>`;
+		return `<div class="board-callout cleared">${icon("check")}<span><b>x${top} cleared</b> by ${cleared.map(r => esc(r.decompiler)).join(", ")}</span></div>`;
 	}
-	return `<div class="board-callout">${icon("warn")}<span><b>x3:</b> everyone just gets fucking killed here${best && best.levels["3"].passed ? ` <small>best so far: ${esc(best.decompiler)}, ${best.levels["3"].passed} / ${best.levels["3"].total}</small>` : ""}</span></div>`;
+	return `<div class="board-callout">${icon("warn")}<span><b>x${top}:</b> everyone just gets fucking killed here${best && best.levels[top].passed ? ` <small>best so far: ${esc(best.decompiler)}, ${best.levels[top].passed} / ${best.levels[top].total}</small>` : ""}</span></div>`;
 }
 
 // ---- the three kinds of result ----

@@ -26,7 +26,7 @@ use crate::{
 };
 
 // Bump when anything below changes which programs run or how they're graded
-pub const SUITE: &str = "rosetta-4";
+pub const SUITE: &str = "rosetta-5";
 pub const LUAU: &str = "0.747";
 const MUTATION_SEED: u64 = 1;
 const FUZZ_START: u64 = 1000;
@@ -41,7 +41,7 @@ pub enum Tier {
     /// The cases, 1000 generated programs and 1000 mutants: about 12,000 round trips
     Full,
     /// Quick's programs with their bytecode rewritten before the decompiler sees it (see
-    /// transform.rs), each profile at one of the three levels: robustness, scored on its own
+    /// transform.rs), each profile at one of the four levels: robustness, scored on its own
     HardQuick,
     /// Full's programs, rewritten the same way: about 12,000 round trips
     HardFull,
@@ -75,16 +75,16 @@ impl Tier {
 }
 
 // the profiles a tier runs every program at. Hard pairs each with a transform level, so every
-// optimization level meets two levels and every level two optimization levels
+// optimization level meets two levels: x3 and x4 twice, x1 and x2 once. Obfuscated pairs each
+// with an obfuscation level, so every optimization level meets two and every level two
 pub fn profiles(tier: Tier) -> Vec<Profile> {
     match tier {
         Tier::Quick | Tier::Full => Profile::ALL.to_vec(),
         Tier::HardQuick | Tier::HardFull => Profile::ALL
             .iter()
-            .zip([1, 2, 3, 2, 3, 1])
+            .zip([4, 2, 3, 1, 3, 4])
             .map(|(p, x)| Profile { extra: Extra { transform: x, ..p.extra }, ..*p })
             .collect(),
-        // the same pairing, with the obfuscator's levels
         Tier::Obfuscated => Profile::ALL
             .iter()
             .zip([1, 2, 3, 2, 3, 1])
