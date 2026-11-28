@@ -5,6 +5,7 @@ mod decompiler;
 mod gallery;
 mod generator;
 mod lex;
+mod limits;
 mod luau;
 mod mutate;
 mod obfuscate;
@@ -175,6 +176,9 @@ enum Command {
     /// Run a bytecode file with Rosetta's Luau and print what it prints
     #[command(hide = true)]
     Run { bytecode: PathBuf },
+    /// Write the limits section's programs into a directory, to check or reproduce them
+    #[command(hide = true)]
+    Limits { dir: PathBuf },
     /// Print a .luau file (or a seed's program) the way the obfuscated tier gives it to the
     /// compiler: lowered to Lua 5.1, then obfuscated at --level (0 only lowers it)
     Obfuscate {
@@ -278,6 +282,13 @@ fn main() -> ExitCode {
         }
         Command::Gen { seed, grammar } => {
             print!("{}", generator::generate(seed, grammar).render());
+            ExitCode::SUCCESS
+        }
+        Command::Limits { dir } => {
+            fs::create_dir_all(&dir).expect("create the directory");
+            for p in limits::programs() {
+                fs::write(dir.join(format!("{}.luau", p.name)), format!("-- {}\n{}", p.about, p.source)).expect("write a program");
+            }
             ExitCode::SUCCESS
         }
         Command::Run { bytecode } => {

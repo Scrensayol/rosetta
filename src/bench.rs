@@ -342,7 +342,18 @@ fn sections(tier: Tier) -> Vec<Section> {
     let mutants = hardest(mutants, tier.size());
     let picked = if tier.size() == FULL { String::new() } else { format!(", the {} with the most bytecode features", tier.size()) };
 
-    vec![
+    // the limits programs are hundreds of kilobytes of source: the obfuscators would make them
+    // tens of megabytes, so the obfuscated tier leaves them out
+    let limits = if tier == Tier::Obfuscated {
+        Vec::new()
+    } else {
+        crate::limits::programs()
+            .into_iter()
+            .map(|l| Program { name: l.name.to_string(), about: Some(l.about.to_string()), source: l.source, extra: Extra::default(), library: None })
+            .collect()
+    };
+
+    let mut sections = vec![
         Section {
             id: "cases",
             title: "hand-written cases",
@@ -373,7 +384,23 @@ fn sections(tier: Tier) -> Vec<Section> {
             ),
             programs: mutants,
         },
-    ]
+    ];
+    if !limits.is_empty() {
+        sections.insert(
+            1,
+            Section {
+                id: "limits",
+                title: "limits",
+                about: format!(
+                    "{} programs at the sizes where the bytecode changes shape: LOADKX, JUMPX, 190 upvalues, deep nesting, huge constructors and strings ({})",
+                    limits.len(),
+                    crate::limits::LIMITS_VERSION
+                ),
+                programs: limits,
+            },
+        );
+    }
+    sections
 }
 
 // the n programs with the most bytecode features, kept in their original order
