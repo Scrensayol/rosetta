@@ -34,7 +34,7 @@ use mlua::{Lua, LuaOptions, StdLib};
 
 // Bump when the lowering, the vendored Prometheus or the settings below change what a program
 // obfuscates to
-pub const VERSION: &str = "obf-1 (prometheus a98c501, darklua 0.19.0)";
+pub const VERSION: &str = "obf-2 (prometheus a98c501, darklua 0.19.0)";
 pub const LEVELS: u8 = 3;
 const SEED: u32 = 12345;
 // Prometheus's presets, weakest first
@@ -58,7 +58,7 @@ const ITER_HELPER: &str = "local __rosetta_iter = function(f, s, c)
     if type(mt) == \"table\" and mt.__iter then return mt.__iter(f) end
     if type(mt) == \"table\" and mt.__call then return f, s, c end
     if type(f) == \"table\" then return next, f, nil end
-    return f, s, c
+    error(\"attempt to iterate over a \" .. type(f) .. \" value\", 2)
 end
 ";
 
