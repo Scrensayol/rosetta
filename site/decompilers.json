@@ -1,0 +1,162 @@
+{
+	"_about": "What each decompiler's page (decompiler?name=...) shows, keyed by the name a result file gives (decompiler.name). Every field is optional: leave out what isn't known rather than guess. icon: a logo in assets/logos/; by: who makes it, a name, { name, url } or a list of them; about: one sentence; story: where it came from, a short paragraph; released: when it came out, as text; site, discord: links; open_source: true or false; source: its code, if public; fork_of: what it was forked from, oldest last [{ name, url }]; ai: { label, agents: [model names], from: where the list comes from }; use: buttons for where to run or get it [{ label, url }]; access: web, self-hosted or local binary; pricing: { model: free | freemium | paid, note }; plans: [{ name, price, period, blurb, features: [[label, value]], highlight, providers: [{ name, logo, available }], note }]; plans_note: under the plans; limits: api rate limits; related: other names on the board that are the same project; links: more [{ label, url }].",
+	"composite": {
+		"by": { "name": "upio", "url": "https://www.upio.dev/" },
+		"about": "a free, closed-source luau decompiler you use from the web.",
+		"story": "composite was first written in pure luau, so people could decompile without downloading a decompiler at all. it has since gotten good enough to stay closed source, and is going through a rust rewrite. rosetta grades both backends, luau and rust, as their own rows.",
+		"released": "november 9, 2026",
+		"site": "https://composite.mspaint.cc",
+		"discord": "https://discord.gg/FJcJMuze7S",
+		"open_source": false,
+		"ai": {
+			"label": "ai assisted",
+			"agents": ["GPT 5.5", "GPT 6 Sol", "GPT 6.1 Sol", "GPT 6.2 Sol", "GPT 6.1 Astra", "Claude Opus 5.5", "Claude Sonnet 5.5", "Claude Haiku 5.5", "Claude Fable 5.2", "Gemini 4 Neon"],
+			"from": "disclosed by its maker"
+		},
+		"use": [{ "label": "website", "url": "https://composite.mspaint.cc" }],
+		"access": "web",
+		"pricing": { "model": "free" }
+	},
+	"lua.expert": {
+		"by": ["roll4ut (rollout)", "thegardener229"],
+		"about": "a luau decompiler you use from the web.",
+		"story": "lua.expert came out around march 10, 2026, when the only real decompiler options were oracle, medal and konstant.",
+		"released": "~march 10, 2026",
+		"site": "https://lua.expert",
+		"open_source": false,
+		"ai": "not disclosed",
+		"use": [{ "label": "website", "url": "https://lua.expert" }],
+		"access": "web",
+		"pricing": { "model": "free" },
+		"limits": "500 req / min"
+	},
+	"luacid": {
+		"icon": "assets/logos/luacid.svg",
+		"by": "wxjspx",
+		"about": "a luau decompiler you use from the web or its api.",
+		"story": "luacid's original goal was to output the cleanest, most readable code it could.",
+		"released": "august 14, 2026",
+		"site": "https://luacid.dev",
+		"open_source": false,
+		"discord": "https://discord.gg/qaYMPx9pR8",
+		"use": [{ "label": "website", "url": "https://luacid.dev" }],
+		"access": "web",
+		"pricing": { "model": "freemium" },
+		"plans": [
+			{
+				"name": "keyless", "price": "$0", "period": "no key", "blurb": "browser uploads and small api calls.",
+				"features": [["max file", "512 KB"], ["requests", "60 / min"], ["input", "raw bytes or base64"], ["websocket", "no"]]
+			},
+			{
+				"name": "ad key", "price": "free", "period": "24h key", "blurb": "higher caps for one day of access.", "highlight": true,
+				"features": [["max file", "2 MB"], ["requests", "120 / min"], ["auth", "24h token"], ["websocket", "no"]],
+				"providers": [
+					{ "name": "work.ink", "logo": "assets/logos/workink.png", "available": true },
+					{ "name": "linkvertise", "logo": "assets/logos/linkvertise.png", "available": true },
+					{ "name": "lootlabs", "logo": "assets/logos/lootlabs.png", "available": false }
+				]
+			},
+			{
+				"name": "paid", "price": "$5.99", "period": "30 days", "blurb": "api keys, larger files, and live sessions.",
+				"features": [["max file", "4 MB"], ["requests", "240 / min"], ["websocket", "sessions"], ["auth", "paid key"]],
+				"note": "paid in crypto, USDC only: contact wxjspx on discord."
+			}
+		]
+	},
+	"luarust": {
+		"icon": "assets/logos/luarust.svg",
+		"by": { "name": "awakenkn", "url": "https://awakenkn.netlify.app/" },
+		"about": "a luau decompiler with a backend written in rust.",
+		"released": "november 27, 2026",
+		"site": "https://luasourcerecovery.online",
+		"use": [{ "label": "website", "url": "https://luasourcerecovery.online" }],
+		"access": "web",
+		"pricing": { "model": "freemium" },
+		"plans": [
+			{
+				"name": "free", "price": "$0", "period": "forever",
+				"features": [["one script", "up to 15 MB"], ["scripts a day", "10,000"], ["api requests a minute", "500"], ["scripts at a time", "5"], ["web decompiler and api key", "included"], ["ai variable names", "with your own key"]]
+			},
+			{
+				"name": "starter", "price": "$5", "period": "a month", "highlight": true,
+				"features": [["one script", "up to 20 MB"], ["scripts a day", "no limit"], ["api requests a minute", "no limit"], ["scripts at a time", "10"], ["web decompiler and api key", "included"], ["ai variable names", "8 every 5 days"]]
+			},
+			{
+				"name": "enterprise", "price": "$10", "period": "a month",
+				"features": [["one script", "any size"], ["scripts a day", "no limit"], ["api requests a minute", "no limit"], ["scripts at a time", "no limit"], ["web decompiler and api key", "included"], ["ai variable names", "10 every 3 days"]]
+			}
+		]
+	},
+	"fission": {
+		"by": "Dottik (SecondNewtonLaw)",
+		"about": "a free, open-source decompiler you host yourself.",
+		"story": "Dottik built fission for his roblox external, RbxCli. it started out private and only began working around december 2025. he open-sourced it after seeing how bad the state of luau decompilers was at the time. rosetta runs it through its own http server (Fission.Server), in vanilla mode with default flags.",
+		"released": "october 5, 2025",
+		"site": "https://github.com/SecondNewtonLaw/Fission",
+		"open_source": true,
+		"source": "https://github.com/SecondNewtonLaw/Fission",
+		"ai": {
+			"label": "ai assisted",
+			"agents": ["Claude Opus 5.5", "Claude Sonnet 5.5", "Claude Haiku 5.5", "DeepSeek V4.1 Flash", "GPT 5.5", "GPT 5.6 Sol"],
+			"from": "its git history and its maker"
+		},
+		"use": [{ "label": "github", "url": "https://github.com/SecondNewtonLaw/Fission" }],
+		"access": "self-hosted",
+		"pricing": { "model": "free" }
+	},
+	"sunberry": {
+		"by": { "name": "Scrensayol", "url": "https://github.com/Scrensayol" },
+		"about": "an open-source luau decompiler with a core written from scratch.",
+		"story": "sunberry was started by Scrensayol, who also runs rosetta. it began as a fork of shiny, itself a fork of medal, tuned to run well on edge devices: linux on arm64, like a raspberry pi. its current core is new: instead of rebuilding control flow from a graph, it replays what luau's compiler does in reverse, and refuses what it can't reproduce exactly. the original core still ships with it, and is on the board as sunberry-old-core.",
+		"released": "~november 9, 2026",
+		"site": "https://github.com/Scrensayol/sunberry",
+		"open_source": true,
+		"source": "https://github.com/Scrensayol/sunberry",
+		"ai": {
+			"label": "ai assisted",
+			"agents": ["Claude Opus 5.5"],
+			"from": "co-author lines in its git history"
+		},
+		"use": [{ "label": "github", "url": "https://github.com/Scrensayol/sunberry" }],
+		"access": "local binary",
+		"pricing": { "model": "free" },
+		"related": ["sunberry-old-core"]
+	},
+	"sunberry-old-core": {
+		"by": { "name": "Scrensayol", "url": "https://github.com/Scrensayol" },
+		"about": "sunberry's original core, still shipped in the sunberry repo.",
+		"story": "sunberry's current core was written from scratch and refuses what it can't reproduce exactly. the original core still ships with it: run sunberry decompile --core old, or pass ?core=old to sunberry serve. when the new core refuses, sunberry falls back to this one's output under a comment saying so.",
+		"site": "https://github.com/Scrensayol/sunberry",
+		"open_source": true,
+		"source": "https://github.com/Scrensayol/sunberry",
+		"fork_of": [{ "name": "shiny", "url": "https://github.com/ActualMasterOogway/shiny" }, { "name": "medal", "url": "https://github.com/shrimp-nz/medal" }],
+		"ai": {
+			"label": "ai assisted",
+			"agents": ["Claude Opus 5.5"],
+			"from": "co-author lines in the sunberry repo's git history"
+		},
+		"use": [{ "label": "github", "url": "https://github.com/Scrensayol/sunberry" }],
+		"access": "local binary",
+		"pricing": { "model": "free" },
+		"related": ["sunberry"]
+	},
+	"tovek": {
+		"by": "Kiet1308",
+		"about": "a free, open-source luau decompiler.",
+		"story": "tovek is a fork of medal, like many decompilers are these days.",
+		"released": "~june 20, 2026",
+		"site": "https://kiet1308.github.io/Tovek",
+		"discord": "https://discord.gg/e9bYKsKWZQ",
+		"open_source": true,
+		"source": "https://github.com/Kiet1308/Tovek",
+		"fork_of": [{ "name": "medal", "url": "https://github.com/shrimp-nz/medal" }],
+		"ai": {
+			"label": "ai assisted",
+			"agents": ["Claude Opus 5.5", "Claude Fable 5.1", "Claude Fable 5.2"],
+			"from": "co-author lines in its git history"
+		},
+		"use": [{ "label": "website", "url": "https://kiet1308.github.io/Tovek" }, { "label": "github", "url": "https://github.com/Kiet1308/Tovek" }],
+		"access": "local binary",
+		"pricing": { "model": "free" }
+	}
+}
