@@ -159,3 +159,7 @@ official result, by SHA-256 or signature), **spoofed** (its numbers contradict t
 ## License
 
 MIT, see [LICENSE](LICENSE).
+
+The logos in [site/assets/logos/](site/assets/logos) (decompilers, AI companies, key providers)
+belong to their owners. They're there only to name what the decompiler pages talk about, and
+aren't covered by Rosetta's MIT license.
