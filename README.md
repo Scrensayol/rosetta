@@ -78,7 +78,8 @@ run in the same one.
   of 60 nested ones, 100 nested ifs and 40 nested loops, constructors of 5,000 items and 600 keys,
   a 70 KB string and a 100-operand concatenation. Every tier but obfuscated runs them.
 - **libraries/**: real open-source libraries (middleclass, inspect, json.lua, lume, tween.lua,
-  LibDeflate, bump.lua, binaryheap.lua, semver.lua, md5.lua, Lua Fun). Only the library is
+  LibDeflate, bump.lua, binaryheap.lua, semver.lua, md5.lua, Lua Fun) and Luau written for Roblox
+  (evaera's Promise, t, and RbxUtil's TableUtil, Option and Signal). Only the library is
   decompiled, then its own test suite runs against the output.
   See [libraries/README.md](libraries/README.md).
 - **generated**: random programs built from a seed. Half of them (`nasty<seed>`, odd seeds) come
@@ -101,10 +102,10 @@ cargo build --release
 
 | tier | programs | round trips |
 | --- | --- | --- |
-| quick | the 55 cases, 6 limits programs, 11 libraries, and the 100 generated programs and mutants with the most bytecode features | 1,032 |
-| full | the cases, limits programs, libraries, 1000 generated programs and 1000 mutants | 12,432 |
-| hard-quick / hard-full | the same programs with their bytecode rewritten first | 1,032 / 12,432 |
-| obfuscated | quick's programs but the limits ones, obfuscated as source first | 996 |
+| quick | the 55 cases, 6 limits programs, 16 libraries, and the 100 generated programs and mutants with the most bytecode features | 1,062 |
+| full | the cases, limits programs, libraries, 1000 generated programs and 1000 mutants | 12,462 |
+| hard-quick / hard-full | the same programs with their bytecode rewritten first | 1,062 / 12,462 |
+| obfuscated | quick's programs but the limits ones, obfuscated as source first | 1,026 |
 
 `bench` writes `<name>-<tier>.json` with every program's verdict at every profile.
 `--options name=...` records the settings a decompiler ran with, which the result page shows. `--gallery`

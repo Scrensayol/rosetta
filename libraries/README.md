@@ -24,6 +24,15 @@ heap addresses can't be compared across decompilers, so those tests are left out
 | semver.lua 1.2.1 | [kikito/semver.lua](https://github.com/kikito/semver.lua) | a4b708b | MIT | 53 |
 | md5.lua 1.1.0 | [kikito/md5.lua](https://github.com/kikito/md5.lua) | 4b5ce0c | MIT | 2 (14 assertions) |
 | Lua Fun | [luafun/luafun](https://github.com/luafun/luafun) | 057ede7 | MIT | 250 |
+| Promise 4.0.0 | [evaera/roblox-lua-promise](https://github.com/evaera/roblox-lua-promise) | 031d429 | MIT | 104 (TestEZ) |
+| t 3.1.1 | [osyrisrblx/t](https://github.com/osyrisrblx/t) | 1dbfccc | MIT | 36 (TestEZ) |
+| TableUtil 1.2.1 | [Sleitnick/RbxUtil](https://github.com/Sleitnick/RbxUtil) table-util | 5437776 | MIT | 40 |
+| Option 1.0.5 | [Sleitnick/RbxUtil](https://github.com/Sleitnick/RbxUtil) option | 5437776 | MIT | 46 |
+| Signal 2.0.3 | [Sleitnick/RbxUtil](https://github.com/Sleitnick/RbxUtil) signal | 5437776 | MIT | 12 |
+
+The last five are Luau written for Roblox (types, `continue`, compound assignment, string
+interpolation, `task`, signals) and run in Rosetta's Roblox environment: Promise's spec waits on
+`task.wait` and Heartbeat, which the environment's scheduler drives.
 
 Library cases get a bigger step budget than generated programs (40 million interrupts, not 2
 million), since LibDeflate compressing a few kilobytes at every level does real work.
@@ -61,6 +70,15 @@ The libraries themselves are untouched. In the specs:
   `tests/runtest` checks. `spec-from-tests.py` turns each piece into a test the same way: the code
   runs on its own, prints numbers the way runtest does, and has to print exactly upstream's text
   (an error as `error: ` and its message). The code and the expected text are upstream's.
+- **Promise** and **t**: TestEZ suites. Their `return function() ... end` becomes a function the spec
+  calls, `require(script.Parent)` becomes `require("promise")` / `require("t")`, and the shim has
+  TestEZ's `expect(...).to.equal(...)` chains, `beforeEach`, `afterEach` and `itSKIP`. Promise's
+  three tests that look for upstream's file and function names in an error's stack trace are
+  skipped: a decompile can't keep those names, and Rosetta's chunks aren't named like upstream's.
+- **TableUtil**, **Option**, **Signal**: RbxUtil runs its tests with its own `ci/Test.luau`, which
+  each spec inlines as upstream has it up to the runner, except that every test prints one line.
+  Then the module's `init.test.luau`, without the two lines that find the runner in
+  ServerScriptService, and with `require(script.Parent)` naming the library.
 - **inspect.lua**: `spec/unindent.lua` is inlined. "does not allow collecting weak tables while
   they are being inspected" is left out: it needs `collectgarbage('stop')`, which Luau doesn't
   have, and without it the result depends on when the collector runs.

@@ -193,6 +193,54 @@ function assert.spy(f)
 	}
 end
 
+-- TestEZ's spelling of the same things, for specs written for Roblox: expect(v).to.equal(x),
+-- .to.be.ok(), .to.be.a("table"), .to.throw(), .to.be.near(x), with never anywhere in the chain
+-- negating it. beforeEach and afterEach are before_each and after_each; itSKIP skips
+local beforeEach, afterEach = before_each, after_each
+local function itSKIP() end
+local function describeSKIP() end
+
+local function expect(value)
+	local chain = { negated = false }
+	local function check(holds, what)
+		busted_count += 1
+		if holds == chain.negated then
+			busted_fail(`expected {busted_show(value)} {if chain.negated then "not " else ""}{what}`)
+		end
+	end
+	local matchers = {
+		equal = function(other)
+			check(value == other, `to equal {busted_show(other)}`)
+		end,
+		ok = function()
+			check(value ~= nil, "to be ok")
+		end,
+		a = function(kind)
+			check(typeof(value) == kind, `to be a {kind}`)
+		end,
+		near = function(other, limit)
+			check(math.abs(value - other) <= (limit or 1e-7), `to be near {busted_show(other)}`)
+		end,
+		throw = function(message)
+			local ok, err = pcall(value)
+			check(not ok and (message == nil or string.find(tostring(err), message, 1, true) ~= nil), "to throw")
+		end,
+	}
+	matchers.an = matchers.a
+	return setmetatable(chain, {
+		__index = function(self, key)
+			if key == "never" then
+				chain.negated = not chain.negated
+				return self
+			elseif matchers[key] then
+				return matchers[key]
+			end
+			-- to, be, been, have, was, at: words that only read well
+			return self
+		end,
+	})
+end
+
 local function busted_run(block, path, outer_befores, outer_afters)
 	local befores = table.clone(outer_befores)
 	for _, f in block.befores do
