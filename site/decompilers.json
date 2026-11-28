@@ -108,6 +108,7 @@
 		"access": "web"
 	},
 	"sunberry": {
+		"icon": "assets/logos/sunberry.svg",
 		"by": { "name": "Scrensayol", "url": "https://github.com/Scrensayol" },
 		"about": "an open-source luau decompiler with a core written from scratch.",
 		"story": "sunberry was started by Scrensayol, who also runs rosetta. it began as a fork of shiny, itself a fork of medal, tuned to run well on edge devices: linux on arm64, like a raspberry pi. its current core is new: instead of rebuilding control flow from a graph, it replays what luau's compiler does in reverse, and refuses what it can't reproduce exactly. the original core still ships with it, and is on the board as sunberry-old-core.",
@@ -126,6 +127,7 @@
 		"related": ["sunberry-old-core"]
 	},
 	"sunberry-old-core": {
+		"icon": "assets/logos/sunberry.svg",
 		"by": { "name": "Scrensayol", "url": "https://github.com/Scrensayol" },
 		"about": "sunberry's original core, still shipped in the sunberry repo.",
 		"story": "sunberry's current core was written from scratch and refuses what it can't reproduce exactly. the original core still ships with it: run sunberry decompile --core old, or pass ?core=old to sunberry serve. when the new core refuses, sunberry falls back to this one's output under a comment saying so.",
