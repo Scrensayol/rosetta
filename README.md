@@ -138,27 +138,41 @@ compiler's shapes instead of following the control flow has nothing to recognize
 
 Scripts in the wild are often obfuscated as source before they're ever compiled. The obfuscated
 tier does the same to quick's programs: each is lowered to Lua 5.1 with
-[darklua](https://github.com/seaofvoices/darklua), then obfuscated by
-[Prometheus](https://github.com/prometheus-lua/Prometheus), an open-source obfuscator, from a
-fixed seed ([src/obfuscate.rs](src/obfuscate.rs)). Both run inside Rosetta, so nothing has to be
-installed. The decompiler gets the obfuscated program's bytecode and has to give back something
-that still prints what it printed: nobody has to deobfuscate anything, but the obfuscator's VM,
-decoders and flattened control flow all have to survive. A program the obfuscator breaks counts
-as unusable: in rosetta-5, 141, 142 and 142 of the 155 survive o1, o2 and o3 (rosetta-4 kept 140,
-135 and 135 of 148), and o2 and o3 turn a program of a few kilobytes into about 760 KB.
-`rosetta obfuscate-check` shows how many survive at each level, and `rosetta obfuscate <file>
---level N` prints what a program becomes.
+[darklua](https://github.com/seaofvoices/darklua), then obfuscated from a fixed seed by one of two
+open-source obfuscators ([src/obfuscate.rs](src/obfuscate.rs)). All of it runs inside Rosetta, so
+nothing has to be installed. The decompiler gets the obfuscated program's bytecode and has to give
+back something that still prints what it printed: nobody has to deobfuscate anything, but the
+obfuscator's VM, decoders and flattened control flow all have to survive. A program the
+obfuscator breaks counts as unusable. `rosetta obfuscate-check` shows how many survive at each
+level, and `rosetta obfuscate <file> --level N` prints what a program becomes.
 
-| level | Prometheus preset |
-| --- | --- |
-| o1 | Weak: flattened control flow, a constant array |
-| o2 | Medium: a VM, encrypted strings, flattening outside the VM, numbers as expressions |
-| o3 | Strong: all of the above, flattening inside the VM too |
+| level | obfuscator | programs kept (rosetta-5, of 166) | average size |
+| --- | --- | --- | --- |
+| o1 | Prometheus Weak: flattened control flow, a constant array | 145 | 50 KB |
+| o2 | Prometheus Medium: a VM, encrypted strings, flattening outside the VM, numbers as expressions | 129 | 1.25 MB |
+| o3 | Prometheus Strong: all of the above, flattening inside the VM too | 128 | 1.27 MB |
+| o4 | Hercules: compiled to Lua 5.1 bytecode for its own interpreter, then junk control flow, junk code, renaming, a wrapper, compression | 33 | 75 KB |
+
+The obfuscated tier's profiles are `O0g1+o1`, `O1g1+o4`, `O2g1+o3`, `O0g2+o2`, `O1g2+o3` and
+`O2g2+o4`.
 
 Prometheus's anti-tamper step is left out, since it trips on any change to the program's line
 layout, which every decompiler makes. So is Strong's number representation mutation, which breaks
 nearly every program under Luau. Based on Prometheus by Elias Oelschner,
 https://github.com/prometheus-lua/Prometheus (vendored in [vendor/prometheus](vendor/prometheus)).
+
+[Hercules](https://github.com/zeusssz/hercules-obfuscator) (Apache-2.0, vendored untouched in
+[vendor/hercules](vendor/hercules)) is written for Lua 5.2 and up, so Rosetta adapts it as it
+loads: its `goto continue` becomes Luau's `continue`, its VM's `math.tointeger` (a no-op with
+Luau's one number type) goes, and the functions and watermark its VM keeps in globals become
+locals, since they'd otherwise count as globals every program changed. `\u{...}` escapes are
+turned into byte escapes first, which its lexer can't read. Its anti-tamper and run-time loaders
+are left out like Prometheus's anti-tamper, and so are its opaque predicates, inlining,
+string-to-expressions and string encoding, which rewrite source as text and leave a third of the
+cases as something its own VM compiler can't parse. Where its VM can't compile a program at all,
+the program is left out rather than passed along without one. What survives is few but mean: its
+VM still has bugs (`{ b = false or nil, 5 }` does arithmetic on nil), and a Lua-in-Lua interpreter
+runs the harder generated programs past the step budget.
 
 ## Results
 

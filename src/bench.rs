@@ -46,7 +46,7 @@ pub enum Tier {
     /// Full's programs, rewritten the same way: about 12,000 round trips
     HardFull,
     /// Quick's programs obfuscated as source first (see obfuscate.rs), each profile at one of
-    /// three levels: scored on its own
+    /// four levels: scored on its own
     Obfuscated,
 }
 
@@ -82,7 +82,8 @@ impl Tier {
 
 // the profiles a tier runs every program at. Hard pairs each with a transform level, so every
 // optimization level meets two levels: x5 twice, the others once. Obfuscated pairs each
-// with an obfuscation level, so every optimization level meets two and every level two
+// with an obfuscation level: every optimization level meets two, Prometheus's strong level and
+// Hercules (3 and 4) twice, its weak and medium ones once
 pub fn profiles(tier: Tier) -> Vec<Profile> {
     match tier {
         Tier::Quick | Tier::Full => Profile::ALL.to_vec(),
@@ -93,7 +94,7 @@ pub fn profiles(tier: Tier) -> Vec<Profile> {
             .collect(),
         Tier::Obfuscated => Profile::ALL
             .iter()
-            .zip([1, 2, 3, 2, 3, 1])
+            .zip([1, 4, 3, 2, 3, 4])
             .map(|(p, o)| Profile { extra: Extra { obfuscate: o, ..p.extra }, ..*p })
             .collect(),
     }
@@ -527,11 +528,12 @@ pub fn transform_check(tier: Tier, show: usize, only: Option<&str>) -> ExitCode 
 // Checks the obfuscated tier without any decompiler: at every level, how many programs the
 // obfuscator takes and how many of those still print exactly what they printed. The ones that
 // don't are unusable in the tier, so this is what decides its size, not a pass/fail
-pub fn obfuscate_check(show: usize, only: Option<&str>) -> ExitCode {
+pub fn obfuscate_check(show: usize, only: Option<&str>, only_level: Option<u8>) -> ExitCode {
     let started = Instant::now();
     let sections = sections(Tier::Obfuscated);
     let programs = sections.iter().flat_map(|s| &s.programs).filter(|p| only.is_none_or(|o| p.name == o)).collect::<Vec<_>>();
-    let jobs = programs.iter().flat_map(|p| (1..=crate::obfuscate::LEVELS).map(move |level| (*p, level))).collect::<Vec<_>>();
+    let levels = (1..=crate::obfuscate::LEVELS).filter(|l| only_level.is_none_or(|o| o == *l)).collect::<Vec<_>>();
+    let jobs = programs.iter().flat_map(|p| levels.iter().map(move |&level| (*p, level))).collect::<Vec<_>>();
     let results = jobs
         .par_iter()
         .map(|&(program, level)| {
@@ -550,7 +552,7 @@ pub fn obfuscate_check(show: usize, only: Option<&str>) -> ExitCode {
             (program.name.as_str(), level, problem)
         })
         .collect::<Vec<_>>();
-    for level in 1..=crate::obfuscate::LEVELS {
+    for &level in &levels {
         let at = results.iter().filter(|r| r.1 == level).collect::<Vec<_>>();
         let kept = at.iter().filter_map(|r| r.2.as_ref().ok()).collect::<Vec<_>>();
         println!(

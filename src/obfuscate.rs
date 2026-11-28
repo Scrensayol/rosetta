@@ -7,9 +7,15 @@
 // - darklua (as a library) lowers Luau syntax the obfuscator can't read to Lua 5.1: types,
 //   interpolated strings, compound assignment, if-expressions, continue and floor division.
 //   Generalized iteration (`for k, v in t do`) has no darklua rule, so `lower_iteration` adds one.
-// - Prometheus (vendor/prometheus, pure Lua) runs inside Rosetta's own Luau VM at one of three
-//   levels, from a fixed seed. Based on Prometheus by Elias Oelschner,
+// - Prometheus (vendor/prometheus, pure Lua) runs inside Rosetta's own Luau VM at levels 1 to 3,
+//   from a fixed seed. Based on Prometheus by Elias Oelschner,
 //   https://github.com/prometheus-lua/Prometheus
+// - Hercules (vendor/hercules, pure Lua, Apache-2.0, https://github.com/zeusssz/hercules-obfuscator)
+//   is level 4, the same way: a different VM (it compiles the program to Lua 5.1 bytecode and ships
+//   an interpreter for it) under its own control flow, string encoding, junk code and renaming.
+//   Its anti-tamper is left out for the same reason as Prometheus's, and so are the passes that
+//   load code at run time (bytecode encoding, dynamic code): the code they hide never reaches the
+//   bytecode a decompiler sees
 //
 // Prometheus's anti-tamper step is left out: it trips on any change to the program's line layout,
 // which every decompiler makes, so it would fail all of them for nothing. Strong's number
@@ -34,8 +40,8 @@ use mlua::{Lua, LuaOptions, StdLib};
 
 // Bump when the lowering, the vendored Prometheus or the settings below change what a program
 // obfuscates to
-pub const VERSION: &str = "obf-2 (prometheus a98c501, darklua 0.19.0)";
-pub const LEVELS: u8 = 3;
+pub const VERSION: &str = "obf-3 (prometheus a98c501, hercules ace084c, darklua 0.19.0)";
+pub const LEVELS: u8 = 4;
 const SEED: u32 = 12345;
 // Prometheus's presets, weakest first
 const PRESETS: [&str; 3] = ["Weak", "Medium", "Strong"];
@@ -87,23 +93,70 @@ pub fn lower(source: &str) -> Result<String, String> {
     Ok(format!("{ITER_HELPER}{}", generator.into_string()))
 }
 
-fn vendor() -> &'static Path {
-    static DIR: OnceLock<std::path::PathBuf> = OnceLock::new();
-    DIR.get_or_init(|| Path::new(env!("CARGO_MANIFEST_DIR")).join("vendor/prometheus"))
+// \u{XXXX} escapes as the decimal escapes of their UTF-8 bytes, for Hercules's Lua 5.1 lexer,
+// which reads \u as a plain u. darklua writes them only inside quoted strings, and a backslash
+// that is itself escaped (an even run of them) isn't one
+fn utf8_escapes(source: &str) -> String {
+    let mut out = String::with_capacity(source.len());
+    let mut rest = source;
+    while let Some(at) = rest.find("\\u{") {
+        let slashes = rest[..at].chars().rev().take_while(|&c| c == '\\').count();
+        let close = rest[at..].find('}');
+        let code = close.and_then(|c| u32::from_str_radix(&rest[at + 3..at + c], 16).ok()).and_then(char::from_u32);
+        match (slashes % 2, close, code) {
+            (0, Some(c), Some(ch)) => {
+                out.push_str(&rest[..at]);
+                let mut buf = [0u8; 4];
+                for b in ch.encode_utf8(&mut buf).bytes() {
+                    out.push_str(&format!("\\{b}"));
+                }
+                rest = &rest[at + c + 1..];
+            }
+            _ => {
+                out.push_str(&rest[..at + 3]);
+                rest = &rest[at + 3..];
+            }
+        }
+    }
+    out.push_str(rest);
+    out
 }
 
-// Sets up a VM with Prometheus loaded, and returns its obfuscate(code, level) function
-fn prometheus(lua: &Lua) -> mlua::Result<mlua::Function> {
+// Sets up a VM with an obfuscator from vendor/<dir> loaded (require finds its modules there), runs
+// its boot code and returns what that returns: the obfuscate function
+fn load_obfuscator(lua: &Lua, dir: &'static str, boot: &str) -> mlua::Result<mlua::Function> {
     let globals = lua.globals();
     // what Prometheus reads from a stand-alone Lua that Luau doesn't have
     globals.set("arg", lua.create_table()?)?;
-    let require = lua.create_function(|lua, name: String| {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("vendor").join(dir);
+    let require = lua.create_function(move |lua, name: String| {
         let loaded: mlua::Table = lua.named_registry_value("rosetta_loaded")?;
         if let Some(module) = loaded.get::<Option<mlua::Value>>(name.as_str())? {
             return Ok(module);
         }
-        let path = vendor().join(format!("{}.lua", name.replace('.', "/")));
-        let code = fs::read_to_string(&path).map_err(|e| mlua::Error::runtime(format!("{}: {e}", path.display())))?;
+        let path = root.join(format!("{}.lua", name.replace('.', "/")));
+        let mut code = fs::read_to_string(&path).map_err(|e| mlua::Error::runtime(format!("{}: {e}", path.display())))?;
+        // Hercules is Lua 5.2+ and uses goto, which Luau doesn't have. Every goto it has jumps to a
+        // label at the very end of its loop's body, which is what Luau's continue does. And where its
+        // VM can't compile a program it hands the program back without one: here that's an error,
+        // so the program is left out of the level instead of passing for VM-obfuscated. Its VM's
+        // math.tointeger (Lua 5.3) is a no-op in Luau, which has one number type, and isn't there.
+        // And its VM's runtime keeps its functions and a watermark in globals (replacing tostring
+        // among them), which would count against every program as globals it changed: they're
+        // declared local first
+        if dir == "hercules" {
+            for (from, to) in [
+                ("goto count_continue", "continue"),
+                ("goto continue", "continue"),
+                ("::count_continue::", ""),
+                ("::continue::", ""),
+                ("return math.tointeger(value) or value", "return value"),
+                ("\tadd(\"hercules,v1,alpha,__,_ = ", "\tadd(\"local tostring, BcToState, LuaFunc, WrapState = tostring\")\n\tadd(\"local hercules,v1,alpha,__,_ = "),
+                ("    if ok then\n        source = generate", "    if not ok then error(\"the VM can't compile it: \" .. tostring(compiled), 0) end\n    if ok then\n        source = generate"),
+            ] {
+                code = code.replace(from, to);
+            }
+        }
         let module: mlua::Value = lua.load(code).set_name(format!("={name}")).call(())?;
         let module = if module.is_nil() { mlua::Value::Boolean(true) } else { module };
         loaded.set(name.as_str(), module.clone())?;
@@ -111,8 +164,40 @@ fn prometheus(lua: &Lua) -> mlua::Result<mlua::Function> {
     })?;
     lua.set_named_registry_value("rosetta_loaded", lua.create_table()?)?;
     globals.set("require", require)?;
-    lua.load(BOOT).set_name("=rosetta_boot").call(())
+    lua.load(boot).set_name("=rosetta_boot").call(())
 }
+
+const HERCULES_BOOT: &str = r#"
+-- Hercules seeds math.random from os.time() as its modules load: a fixed clock makes it repeatable
+os.time = function() return 12345 end
+os.getenv = function() return nil end
+local manifest = require("manifest")
+local config = require("config")
+local Pipeline = require("pipeline")
+-- its "maximum" preset, less anti-tamper and the run-time loaders (see above), and less opaque
+-- predicates, function inlining, string-to-expressions and string encoding: those rewrite the
+-- source as text and leave a third of the cases as something its own VM compiler can't parse (or,
+-- inlining, take minutes over a library; string encoding writes escapes past 255). The VM encodes
+-- every constant in its bytecode string anyway
+local on = {
+    virtual_machine = true, control_flow = true, wrap_in_function = true, variable_renaming = true,
+    garbage_code = true, compressor = true,
+}
+if ROSETTA_HERCULES_PASSES then
+    on = {}
+    for pass in ROSETTA_HERCULES_PASSES:gmatch("[^,]+") do on[pass] = true end
+end
+return function(code, seed)
+    math.randomseed(seed)
+    config.target = "lua"
+    config.settings.watermark_enabled = false
+    config.settings.final_print = false
+    for _, method in ipairs(manifest.modules) do
+        config.settings[method.config_key].enabled = on[method.key] == true
+    end
+    return Pipeline.process(code)
+end
+"#;
 
 const BOOT: &str = r#"
 -- Prometheus asks math.random for ranges past 2^31, which Luau refuses: the fix its CLI applies
@@ -186,10 +271,22 @@ fn obfuscate(source: &str, level: u8) -> Result<String, String> {
 }
 
 fn obfuscate_here(source: &str, level: u8) -> Result<String, String> {
-    let preset = *PRESETS.get(usize::from(level).wrapping_sub(1)).ok_or("no such obfuscation level")?;
     let lowered = lower(source)?;
-    // a fresh VM each time: Prometheus keeps state in its modules, and the seed has to start clean
+    // a fresh VM each time: both obfuscators keep state in their modules, and the seed has to start
+    // clean
     let lua = Lua::new_with(StdLib::ALL_SAFE, LuaOptions::default()).map_err(|e| e.to_string())?;
-    let obfuscate = prometheus(&lua).map_err(|e| format!("loading Prometheus: {e}"))?;
-    obfuscate.call::<String>((lowered, preset, SEED)).map_err(|e| format!("Prometheus: {}", e.to_string().lines().next().unwrap_or_default()))
+    let first_line = |e: mlua::Error| e.to_string().lines().next().unwrap_or_default().to_string();
+    if level == 4 {
+        let lowered = utf8_escapes(&lowered);
+        // ROSETTA_HERCULES_PASSES=virtual_machine,control_flow,... picks Hercules's passes, to find
+        // which one breaks a program
+        if let Ok(passes) = std::env::var("ROSETTA_HERCULES_PASSES") {
+            lua.globals().set("ROSETTA_HERCULES_PASSES", passes).map_err(|e| e.to_string())?;
+        }
+        let obfuscate = load_obfuscator(&lua, "hercules", HERCULES_BOOT).map_err(|e| format!("loading Hercules: {e}"))?;
+        return obfuscate.call::<String>((lowered, SEED)).map_err(|e| format!("Hercules: {}", first_line(e)));
+    }
+    let preset = *PRESETS.get(usize::from(level).wrapping_sub(1)).ok_or("no such obfuscation level")?;
+    let obfuscate = load_obfuscator(&lua, "prometheus", BOOT).map_err(|e| format!("loading Prometheus: {e}"))?;
+    obfuscate.call::<String>((lowered, preset, SEED)).map_err(|e| format!("Prometheus: {}", first_line(e)))
 }

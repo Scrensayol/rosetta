@@ -168,6 +168,9 @@ enum Command {
         /// Only programs with this name
         #[arg(long)]
         only: Option<String>,
+        /// Only this level
+        #[arg(long)]
+        level: Option<u8>,
     },
     /// Run a bytecode file with Rosetta's Luau and print what it prints
     #[command(hide = true)]
@@ -351,7 +354,7 @@ fn main() -> ExitCode {
             if ok { ExitCode::SUCCESS } else { ExitCode::FAILURE }
         }
         Command::TransformCheck { tier, show, only } => bench::transform_check(tier, show, only.as_deref()),
-        Command::ObfuscateCheck { show, only } => bench::obfuscate_check(show, only.as_deref()),
+        Command::ObfuscateCheck { show, only, level } => bench::obfuscate_check(show, only.as_deref(), level),
         Command::Obfuscate { input, level, grammar } => {
             let source = match input.strip_prefix("seed").and_then(|n| n.parse().ok()) {
                 Some(seed) => generator::generate(seed, grammar).render(),
