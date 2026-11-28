@@ -19,6 +19,11 @@ heap addresses can't be compared across decompilers, so those tests are left out
 | lume 2.3.0 | [rxi/lume](https://github.com/rxi/lume) | 98847e7 | MIT | 257 assertions |
 | middleclass 4.1.1 | [kikito/middleclass](https://github.com/kikito/middleclass) | 359f0e2 | MIT | 118 |
 | tween.lua 2.1.1 | [kikito/tween.lua](https://github.com/kikito/tween.lua) | 9cdcd39 | BSD-3-Clause | 51 |
+| bump.lua 3.1.7 | [kikito/bump.lua](https://github.com/kikito/bump.lua) | 95d9e40 | MIT | 60 |
+| binaryheap.lua 0.4 | [Tieske/binaryheap.lua](https://github.com/Tieske/binaryheap.lua) | 5527c54 | MIT | 60 |
+| semver.lua 1.2.1 | [kikito/semver.lua](https://github.com/kikito/semver.lua) | a4b708b | MIT | 53 |
+| md5.lua 1.1.0 | [kikito/md5.lua](https://github.com/kikito/md5.lua) | 4b5ce0c | MIT | 2 (14 assertions) |
+| Lua Fun | [luafun/luafun](https://github.com/luafun/luafun) | 057ede7 | MIT | 250 |
 
 Library cases get a bigger step budget than generated programs (40 million interrupts, not 2
 million), since LibDeflate compressing a few kilobytes at every level does real work.
@@ -45,6 +50,16 @@ The libraries themselves are untouched. In the specs:
   printed with its length and Adler-32. A decompile that still round-trips but compresses
   differently shows up that way. Truncated and corrupted streams and bad arguments are checked
   too.
+- **bump.lua** and **binaryheap.lua**: the spec files are joined into one, each in a
+  `do ... end` block. bump's one `spy.on` test uses the shim's small spy.
+- **semver.lua**: `spec/custom_assertions.lua` registers `less` and `greater` through luassert
+  and say; the spec defines them (and their `not_` forms) as plain assertions instead.
+- **md5.lua**: the spec as upstream ships it. With no `bit`, `bit32` or `ffi` module to require,
+  md5.lua runs its pure Lua bit operations, which is most of the work.
+- **Lua Fun**: upstream's `tests/*.lua` are code followed by the output it must print, which
+  `tests/runtest` checks. `spec-from-tests.py` turns each piece into a test the same way: the code
+  runs on its own, prints numbers the way runtest does, and has to print exactly upstream's text
+  (an error as `error: ` and its message). The code and the expected text are upstream's.
 - **inspect.lua**: `spec/unindent.lua` is inlined. "does not allow collecting weak tables while
   they are being inspected" is left out: it needs `collectgarbage('stop')`, which Luau doesn't
   have, and without it the result depends on when the collector runs.

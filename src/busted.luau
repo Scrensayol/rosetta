@@ -140,6 +140,59 @@ function assert.not_error(f, ...)
 	end
 end
 
+function assert.truthy(v)
+	busted_count += 1
+	if not v then
+		busted_fail(`expected a truthy value, got {busted_show(v)}`)
+	end
+end
+
+function assert.not_equal(unexpected, actual)
+	busted_count += 1
+	if unexpected == actual then
+		busted_fail(`expected anything but {busted_show(unexpected)}`)
+	end
+end
+
+assert.falsy = assert.is_falsy
+assert.Nil = assert.is_nil
+assert.is_error = assert.error
+assert.has_error = assert.error
+assert.has = assert
+
+-- spy.on(t, name) wraps t[name] to count its calls; assert.spy(f).was.called(n) checks the count
+-- (any number but 0 when n is left out)
+local busted_spies = {}
+local spy = {}
+
+function spy.on(t, name)
+	local original = t[name]
+	local state = { calls = 0 }
+	local function wrapper(...)
+		state.calls += 1
+		return original(...)
+	end
+	busted_spies[wrapper] = state
+	t[name] = wrapper
+	return wrapper
+end
+
+function assert.spy(f)
+	local state = busted_spies[f]
+	return {
+		was = {
+			called = function(n)
+				busted_count += 1
+				if not state then
+					busted_fail("not a spy")
+				elseif if n == nil then state.calls == 0 else state.calls ~= n then
+					busted_fail(`expected {n or "some"} calls, got {state.calls}`)
+				end
+			end,
+		},
+	}
+end
+
 local function busted_run(block, path, outer_befores, outer_afters)
 	local befores = table.clone(outer_befores)
 	for _, f in block.befores do

@@ -66,7 +66,8 @@ run in the same one.
   data store, tweens, a round loop, CFrame math, remotes, CollectionService components, input and
   UI). New edge cases are welcome.
 - **libraries/**: real open-source libraries (middleclass, inspect, json.lua, lume, tween.lua,
-  LibDeflate). Only the library is decompiled, then its own test suite runs against the output.
+  LibDeflate, bump.lua, binaryheap.lua, semver.lua, md5.lua, Lua Fun). Only the library is
+  decompiled, then its own test suite runs against the output.
   See [libraries/README.md](libraries/README.md).
 - **generated**: random programs built from a seed.
 - **mutants**: the cases mutated over and over, keeping only the ones whose bytecode shows
