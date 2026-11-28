@@ -131,9 +131,10 @@ fixed seed ([src/obfuscate.rs](src/obfuscate.rs)). Both run inside Rosetta, so n
 installed. The decompiler gets the obfuscated program's bytecode and has to give back something
 that still prints what it printed: nobody has to deobfuscate anything, but the obfuscator's VM,
 decoders and flattened control flow all have to survive. A program the obfuscator breaks counts
-as unusable: in rosetta-4 and 5, 140, 135 and 135 of the 148 survive o1, o2 and o3, and o2 and o3 turn
-a program of a few kilobytes into about 780 KB. `rosetta obfuscate-check` shows how many survive at each level, and
-`rosetta obfuscate <file> --level N` prints what a program becomes.
+as unusable: in rosetta-5, 141, 142 and 142 of the 155 survive o1, o2 and o3 (rosetta-4 kept 140,
+135 and 135 of 148), and o2 and o3 turn a program of a few kilobytes into about 760 KB.
+`rosetta obfuscate-check` shows how many survive at each level, and `rosetta obfuscate <file>
+--level N` prints what a program becomes.
 
 | level | Prometheus preset |
 | --- | --- |
