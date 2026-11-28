@@ -20,8 +20,8 @@
 //    make up, often two live registers under one name; parameters, upvalues and functions get
 //    names too, and line info is scrambled
 // 5. and control flow no compiler writes: short blocks copied in where something jumps to them
-//    (loops rotated, branches that never meet again), returns merged into shared exits, and
-//    comparisons with constants through a scratch register
+//    (loops rotated, branches that never meet again), returns merged into shared exits, method
+//    calls without NAMECALL and comparisons with constants through a scratch register
 //
 // ROSETTA_TRANSFORM_OFF=shift,insert,multret,junk,nop,jumpnext,blocks,branches,arith,protos,names,lies,
 // copies,exits
@@ -577,10 +577,10 @@ fn constant(p: &mut Proto, c: Constant) -> Option<u16> {
 // opposite over a JUMP, MOVE for AND or OR of a register with itself, LOADN, LOADNIL and LOADB
 // for LOADK, arithmetic with a constant (but x ^ k) for LOADK into a scratch register and the
 // register form, and GETIMPORT for GETGLOBAL and a GETTABLEKS per name. From level 5 (deep), a
-// comparison with a constant as the constant loaded into a scratch register and compared with
-// JUMPIFEQ or JUMPIFNOTEQ (no __eq can run: one side is never a table or userdata). (Not a method
-// call without NAMECALL: calling a missing method errors differently, "attempt to call missing
-// method" against "attempt to call a nil value")
+// method call without NAMECALL (self moved, the method looked up from it: calling a missing
+// method words its error differently, which luau.rs's normalize evens out), and a comparison with
+// a constant as the constant loaded into a scratch register and compared with JUMPIFEQ or
+// JUMPIFNOTEQ (no __eq can run: one side is never a table or userdata)
 fn substitute(ins: Vec<Ins>, p: &mut Proto, rng: &mut Rng, scratch: Option<u8>, deep: bool) -> Vec<Ins> {
     let s = spots(&ins);
     let mut picks = Vec::with_capacity(ins.len());
@@ -634,6 +634,11 @@ fn substitute(ins: Vec<Ins>, p: &mut Proto, rng: &mut Rng, scratch: Option<u8>, 
                     out.push(Ins { aux: Some(n), ..Ins::new(15, a, a, 0, line) });
                 }
                 Some(out)
+            }
+            // NAMECALL A, B, K: R(A + 1) = R(B), R(A) = R(B)[K]
+            op::NAMECALL if deep => {
+                let move_self = Ins::new(op::MOVE, a + 1, b, 0, line);
+                Some(vec![move_self, Ins { aux: i.aux, ..Ins::new(15, a, a + 1, 0, line) }])
             }
             // JUMPXEQKNIL, KB, KN, KS: jump if R(A) == the constant, or ~= with AUX's top bit
             77..=80 if deep && s.writes[k] => {

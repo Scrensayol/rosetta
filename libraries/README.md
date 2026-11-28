@@ -54,8 +54,9 @@ The libraries themselves are untouched. In the specs:
   `do ... end` block. bump's one `spy.on` test uses the shim's small spy.
 - **semver.lua**: `spec/custom_assertions.lua` registers `less` and `greater` through luassert
   and say; the spec defines them (and their `not_` forms) as plain assertions instead.
-- **md5.lua**: the spec as upstream ships it. With no `bit`, `bit32` or `ffi` module to require,
-  md5.lua runs its pure Lua bit operations, which is most of the work.
+- **md5.lua**: the spec as upstream ships it. A library's `require` gives it Luau's own `bit32`
+  (as Lua 5.2's would), so md5.lua takes its `bit32` path: its pure Lua bit operations take over a
+  second for the spec, too close to the 5 second wall-clock limit to grade fairly.
 - **Lua Fun**: upstream's `tests/*.lua` are code followed by the output it must print, which
   `tests/runtest` checks. `spec-from-tests.py` turns each piece into a test the same way: the code
   runs on its own, prints numbers the way runtest does, and has to print exactly upstream's text

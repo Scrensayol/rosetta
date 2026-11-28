@@ -38,11 +38,14 @@ pub struct Verdict {
     // only on a pass: whether the output also made the same calls that change things, in the same
     // order with the same arguments, and if not, where they part ways
     pub calls: Option<Result<(), String>>,
+    // only on a pass decompiled twice: whether the second output was the same text, and if not,
+    // where it differs (a second output that differs and is wrong makes the verdict a failure)
+    pub stable: Option<Result<(), String>>,
 }
 
 impl Verdict {
     fn new(kind: Kind, detail: impl Into<String>) -> Verdict {
-        Verdict { kind, detail: detail.into(), output: None, want: None, got: None, quality: None, calls: None }
+        Verdict { kind, detail: detail.into(), output: None, want: None, got: None, quality: None, calls: None, stable: None }
     }
 }
 
@@ -50,6 +53,14 @@ impl Verdict {
 // has to recompile, at the same profile, into something that prints the same thing. A library
 // case's spec runs after the program both times
 pub fn check(source: &str, library: Option<&Library>, profile: Profile, decompiler: &dyn Decompiler) -> Verdict {
+    check_with(source, library, profile, decompiler, false)
+}
+
+// check, and with twice, a pass is decompiled a second time: a decompiler whose output changes
+// from run to run has to be right every time, so a second output that's wrong makes it a failure.
+// One that's right but different only shows in `stable`. A second decompile that fails or refuses
+// isn't held against it (a web API's hiccup looks the same)
+pub fn check_with(source: &str, library: Option<&Library>, profile: Profile, decompiler: &dyn Decompiler, twice: bool) -> Verdict {
     // the obfuscated tier: the original program sets what has to be printed, and the obfuscated
     // one, which is what gets compiled and decompiled, has to print exactly that. If it doesn't,
     // the obfuscator broke it, and it counts for nobody
@@ -126,7 +137,37 @@ pub fn check(source: &str, library: Option<&Library>, profile: Profile, decompil
             Some(why) => (luau::run_with(&bytecode, library).calls == want.calls).then_some(Err(why)),
         })
         .flatten();
-    Verdict { kind, detail, output: Some(output), want: Some(want), got: Some(got), quality, calls }
+    let stable = match (kind, twice) {
+        (Kind::Pass, true) => match decompiler.decompile(&bytecode).0 {
+            Ok(again) if again == output => Some(Ok(())),
+            Ok(again) => match luau::compile(&again, profile) {
+                Ok(b) => {
+                    let got_again = luau::run_with(&b, library);
+                    if got_again != want {
+                        let detail = format!("decompiled again, other output, and wrong: {}", first_difference(&want, &got_again));
+                        return Verdict { output: Some(again), want: Some(want), got: Some(got_again), ..Verdict::new(Kind::Mismatch, detail) };
+                    }
+                    Some(Err(first_text_difference(&output, &again)))
+                }
+                Err(e) => {
+                    let detail = format!("decompiled again, other output, which doesn't recompile: {e}");
+                    return Verdict { output: Some(again), want: Some(want), ..Verdict::new(Kind::RecompileFailed, detail) };
+                }
+            },
+            Err(_) => None,
+        },
+        _ => None,
+    };
+    Verdict { kind, detail, output: Some(output), want: Some(want), got: Some(got), quality, calls, stable }
+}
+
+fn first_text_difference(first: &str, second: &str) -> String {
+    let clip = |s: &str| if s.len() > 120 { format!("{}...", &s[..s.floor_char_boundary(120)]) } else { s.to_string() };
+    let (a, b) = (first.lines().collect::<Vec<_>>(), second.lines().collect::<Vec<_>>());
+    match a.iter().zip(&b).position(|(x, y)| x != y) {
+        Some(i) => format!("line {}: `{}` the first time, `{}` the second", i + 1, clip(a[i]), clip(b[i])),
+        None => format!("{} lines the first time, {} the second", a.len(), b.len()),
+    }
 }
 
 fn first_difference(want: &Observation, got: &Observation) -> String {

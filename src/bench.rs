@@ -65,6 +65,12 @@ impl Tier {
         }
     }
 
+    // whether every pass is decompiled a second time (see roundtrip::check_with): the tiers of
+    // about 900 round trips, not the ones of 12,000
+    fn twice(self) -> bool {
+        matches!(self, Tier::Quick | Tier::HardQuick | Tier::Obfuscated)
+    }
+
     // how many generated programs and mutants the tier keeps
     fn size(self) -> usize {
         match self {
@@ -150,6 +156,13 @@ struct TestOut {
     // profile -> where a pass's calls part ways with the original's
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     call_details: BTreeMap<String, String>,
+    // in the tiers that decompile every pass twice: one letter per profile, 's' where the second
+    // output was the same text, 'd' where it differed (and was still right), '-' otherwise
+    #[serde(skip_serializing_if = "String::is_empty")]
+    stable: String,
+    // profile -> where the second output differs from the first
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    stable_details: BTreeMap<String, String>,
 }
 
 #[derive(Serialize)]
@@ -179,6 +192,9 @@ struct BenchResult {
     totals: BTreeMap<Kind, usize>,
     // of the passes, how many also made the same calls that change things, in the same order
     same_calls: Score,
+    // in the tiers that decompile every pass twice, how many passes gave the same text again
+    #[serde(skip_serializing_if = "Option::is_none")]
+    same_output: Option<Score>,
     sections: Vec<SectionOut>,
     // readability over this decompiler's own passes (a run with several decompilers in the README
     // measures it over the passes they share instead)
@@ -388,6 +404,9 @@ fn fingerprint(tier: Tier, sections: &[Section]) -> String {
     }
     if tier == Tier::Obfuscated {
         feed(crate::obfuscate::VERSION);
+    }
+    if tier.twice() {
+        feed("every pass decompiled twice");
     }
     for p in profiles(tier) {
         feed(&p.to_string());
@@ -604,6 +623,7 @@ pub fn run(specs: &[String], tier: Tier, versions: &[String], options: &[String]
     let hash = fingerprint(tier, &sections);
     let tier_profiles = profiles(tier);
     let per_program = tier_profiles.len();
+    let twice = tier.twice();
     let programs = sections.iter().map(|s| s.programs.len()).sum::<usize>();
     println!(
         "suite {SUITE} {} ({hash}): {programs} programs at {} profiles, ready in {:.1}s",
@@ -626,8 +646,8 @@ pub fn run(specs: &[String], tier: Tier, versions: &[String], options: &[String]
                 // (a program's own compiler options, and the tier's transform level)
                 let base = tier_profiles[q];
                 let profile = Profile { extra: Extra { transform: base.extra.transform, obfuscate: base.extra.obfuscate, ..program.extra }, ..base };
-                let mut verdict = roundtrip::check(&program.source, program.library.as_ref(), profile, decompiler);
-                let (kind, detail, quality, calls) = (verdict.kind, std::mem::take(&mut verdict.detail), verdict.quality.take(), verdict.calls.take());
+                let mut verdict = roundtrip::check_with(&program.source, program.library.as_ref(), profile, decompiler, twice);
+                let (kind, detail, quality, calls, stable) = (verdict.kind, std::mem::take(&mut verdict.detail), verdict.quality.take(), verdict.calls.take(), verdict.stable.take());
                 // without --reduce the verdict in hand is the entry; with it, only the failures that
                 // make the gallery are reduced, after the run
                 let entry = (gallery && kind.is_failure()).then(|| {
@@ -636,7 +656,7 @@ pub fn run(specs: &[String], tier: Tier, versions: &[String], options: &[String]
                     let e = (!reduce).then(|| gallery::entry(section.id, &program.name, &program.source, program.library.as_ref(), profile, decompiler, verdict, false));
                     (section.id, (s, p, q, e))
                 });
-                (kind, detail, quality, entry, calls)
+                (kind, detail, quality, entry, calls, stable)
             })
             .collect::<Vec<_>>();
         let seconds = (started.elapsed().as_secs_f64() * 100.0).round() / 100.0;
@@ -645,6 +665,7 @@ pub fn run(specs: &[String], tier: Tier, versions: &[String], options: &[String]
         let mut totals = BTreeMap::<Kind, usize>::new();
         let mut overall = Score::default();
         let mut same_calls = Score::default();
+        let mut same_output = Score::default();
         let mut passes = Vec::new();
         let mut out_sections = Vec::new();
         for section in &sections {
@@ -657,8 +678,25 @@ pub fn run(specs: &[String], tier: Tier, versions: &[String], options: &[String]
                     let mut details = BTreeMap::new();
                     let mut calls = String::new();
                     let mut call_details = BTreeMap::new();
+                    let mut stable = String::new();
+                    let mut stable_details = BTreeMap::new();
                     for base in &tier_profiles {
-                        let (kind, detail, quality, _, same) = next.next().unwrap();
+                        let (kind, detail, quality, _, same, again) = next.next().unwrap();
+                        if twice {
+                            match again {
+                                Some(Ok(())) => {
+                                    stable.push('s');
+                                    same_output.passed += 1;
+                                    same_output.total += 1;
+                                }
+                                Some(Err(why)) => {
+                                    stable.push('d');
+                                    same_output.total += 1;
+                                    stable_details.insert(base.to_string(), first_line(why));
+                                }
+                                None => stable.push('-'),
+                            }
+                        }
                         match same {
                             Some(Ok(())) => {
                                 calls.push('s');
@@ -684,7 +722,7 @@ pub fn run(specs: &[String], tier: Tier, versions: &[String], options: &[String]
                         }
                         passes.extend(quality.as_ref());
                     }
-                    TestOut { name: program.name.clone(), about: program.about.clone(), results, details, calls, call_details }
+                    TestOut { name: program.name.clone(), about: program.about.clone(), results, details, calls, call_details, stable, stable_details }
                 })
                 .collect();
             overall.passed += score.passed;
@@ -708,6 +746,7 @@ pub fn run(specs: &[String], tier: Tier, versions: &[String], options: &[String]
             score: overall,
             totals,
             same_calls,
+            same_output: twice.then_some(same_output),
             sections: out_sections,
             quality: (!passes.is_empty()).then(|| Summary::of(&passes)),
         };
@@ -734,13 +773,14 @@ pub fn run(specs: &[String], tier: Tier, versions: &[String], options: &[String]
         }
         let parts = result.sections.iter().map(|s| format!("{} {}/{}", s.id, s.score.passed, s.score.total)).collect::<Vec<_>>();
         println!(
-            "{name}: {}/{} ({:.1}%) | {} | same calls on {}/{} passes | {seconds:.1}s -> {}",
+            "{name}: {}/{} ({:.1}%) | {} | same calls on {}/{} passes{} | {seconds:.1}s -> {}",
             overall.passed,
             overall.total,
             overall.passed as f64 * 100.0 / overall.total.max(1) as f64,
             parts.join(", "),
             same_calls.passed,
             same_calls.total,
+            if twice { format!(", same output again on {}/{}", same_output.passed, same_output.total) } else { String::new() },
             path.display()
         );
         if sign_results && let Err(e) = sign(&path) {

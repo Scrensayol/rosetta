@@ -226,6 +226,9 @@ function sidePanel(data, check, bytes, source) {
 	// from rosetta-4 on: of the passes, how many also made the same calls that change things
 	const sc = data.same_calls;
 	const callsLine = sc && sc.total ? `<div class="verdict-line" style="color:var(--text-dim)">same calls on ${sc.passed.toLocaleString()} of ${sc.total.toLocaleString()} passes</div>` : "";
+	// from rosetta-5 on, in the tiers that decompile every pass twice: how many gave the same text again
+	const so = data.same_output;
+	const againLine = so && so.total ? `<div class="verdict-line" style="color:var(--text-dim)">same output again on ${so.passed.toLocaleString()} of ${so.total.toLocaleString()} passes decompiled twice</div>` : "";
 	const created = data.created ? new Date(data.created).toLocaleString() : "unknown";
 	const q = data.quality;
 	const quality = q ? `
@@ -272,7 +275,7 @@ function sidePanel(data, check, bytes, source) {
 			<div class="verify ${check.state}">${glyph}<div><h3>${title}</h3><p>${text}</p>${problems}${unknown}</div></div>
 			${ring(p / 100, fmtPct(p))}
 			<div class="score"><b>${data.score.passed.toLocaleString()}</b> / ${data.score.total.toLocaleString()}</div>
-			${verdictLine}${callsLine}
+			${verdictLine}${callsLine}${againLine}
 			<div class="meta">
 				<div>${icon("chip")}decompiler<span><a class="dc-open" href="${esc(dcHref)}" title="who makes it, where to get it, and its history">${esc(data.decompiler.name)}${data.decompiler.version ? ` <span class="keep" style="color:var(--text-muted);font-weight:400">${esc(data.decompiler.version)}</span>` : ""}${icon("info")}</a></span></div>
 				${data.decompiler.options ? `<div>${icon("layers")}options<span class="keep" style="font-weight:400">${esc(data.decompiler.options)}</span></div>` : ""}

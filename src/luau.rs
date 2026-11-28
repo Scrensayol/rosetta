@@ -386,9 +386,11 @@ pub fn run_with(bytecode: &[u8], library: Option<&Library>) -> Observation {
             Ok(())
         })(),
         Some(library) => (|| {
-            // require knows only the library, so a library probing for optional modules
-            // (inspect looks for string.buffer) gets the error a missing module gives
+            // require knows only the library and Luau's own bit32 (as Lua 5.2's require would:
+            // md5.lua probes for it), so a library probing for other optional modules (inspect
+            // looks for string.buffer) gets the error a missing module gives
             let modules = lua.create_table()?;
+            modules.raw_set("bit32", lua.globals().raw_get::<mlua::Value>("bit32")?)?;
             let require = {
                 let modules = modules.clone();
                 lua.create_function(move |_, name: String| match modules.raw_get::<mlua::Value>(name.as_str())? {
@@ -619,12 +621,26 @@ fn error_text(error: &mlua::Error) -> String {
 }
 
 // "prog:12: msg" -> "prog:?: msg" and "0x00007f..." -> "0x#1" numbered by first appearance
-// (a map, not a list: a program stuck printing a fresh table every iteration has a million of them)
+// (a map, not a list: a program stuck printing a fresh table every iteration has a million of them).
+// And "attempt to call missing method 'm' of table" -> "attempt to call a nil value": the same
+// failure, worded by whether the call went through NAMECALL, and o:m() and o.m(o) do the same
 pub fn normalize(text: &str, addresses: &mut HashMap<String, usize>) -> String {
+    const MISSING: &str = "attempt to call missing method '";
     let bytes = text.as_bytes();
     let mut out = String::with_capacity(text.len());
     let mut i = 0;
     while i < bytes.len() {
+        if text[i..].starts_with(MISSING)
+            && let Some(of) = text[i + MISSING.len()..].find("' of ")
+        {
+            let kind = i + MISSING.len() + of + 5;
+            let len = bytes[kind..].iter().take_while(|b| b.is_ascii_alphanumeric() || **b == b'_').count();
+            if len > 0 {
+                out.push_str("attempt to call a nil value");
+                i = kind + len;
+                continue;
+            }
+        }
         if text[i..].starts_with("prog:") {
             let digits = bytes[i + 5..].iter().take_while(|b| b.is_ascii_digit()).count();
             if digits > 0 && bytes.get(i + 5 + digits) == Some(&b':') {

@@ -25,13 +25,20 @@ and every decompiler gets the same bytes.
 or removes, and every field it changes in a table that was already there (the standard library
 included), compared all the way down, and what changed in the Roblox world it runs in (see
 below); and what the main chunk returns. Line numbers in error
-messages and heap addresses are normalized away, since a faithful decompile can't keep them.
+messages and heap addresses are normalized away, since a faithful decompile can't keep them, and
+so is the one error worded by how a method was called (`o:m()` with no `m` says "attempt to call
+missing method", `o.m(o)` says "attempt to call a nil value").
 
 Passes also get a stricter, separate check: whether the output made the same calls that change
 things (`table.insert`, `table.remove`, `table.sort`, `setmetatable`, `rawset`, coroutine
 switches, buffer writes) with the same arguments, in the same order. A program can get the same
 result through different calls, so this is reported beside the score as "same calls" and doesn't
 change it. Pure functions aren't tracked, since the compiler folds some of them away.
+
+In the tiers of about 900 round trips (quick, hard-quick, obfuscated), every pass is decompiled a
+second time. A decompiler whose output changes from run to run has to be right every time, so a
+second output that's wrong turns the pass into a failure. One that's different but still right
+only shows beside the score, as "same output again".
 
 The score is passes out of usable round trips. Wrong output is reported on its own, because
 refusing 1% is far better than being quietly wrong 1% of the time. Passes are also measured
@@ -117,7 +124,7 @@ from quick and full.
 | x2 | + shuffled registers, equivalent instruction swaps, shuffled basic blocks, no local debug info |
 | x3 | + opaque always-taken branches guarding junk, shuffled functions, no upvalue names |
 | x4 | + debug info that lies: every register named over ranges that mean nothing, with keywords, non-identifiers, the program's own globals and decompiler-style names like `v1`, often two live registers under one name; fake parameter, upvalue and function names; scrambled line info |
-| x5 | + control flow no compiler writes: short blocks copied in wherever something jumps to them (loops rotated so the test runs in two places, if/else branches that never meet again), returns merged into shared exits, comparisons with constants through a scratch register |
+| x5 | + control flow no compiler writes: short blocks copied in wherever something jumps to them (loops rotated so the test runs in two places, if/else branches that never meet again), returns merged into shared exits, method calls without `NAMECALL`, comparisons with constants through a scratch register |
 
 Each hard profile runs at one level: `O0g1+x5`, `O1g1+x2`, `O2g1+x4`, `O0g2+x1`, `O1g2+x3`,
 `O2g2+x5`. None of this changes what a program does, which the round trip checks: a decompiler
