@@ -7,16 +7,20 @@
 # (<result>.gallery.json, see `rosetta gallery`) sit beside their results and aren't indexed.
 # Results of an older suite live in a directory named after it (results/rosetta-1/): they stay
 # verified and the leaderboard can still show them, as archived.
+# It also writes results/heat.json: every result's letters for each hand-written case and library,
+# which the home page's heatmap reads instead of every whole result file.
 set -eu
 cd "$(dirname "$0")/results"
 # decompilers that only run as a web API: their time is the network's, so the board says so
 web='["lua.expert", "composite", "luacid", "luarust", "oracle"]'
 entries=$(mktemp)
 suites=$(mktemp)
-trap 'rm -f "$entries" "$suites"' EXIT
+heat=$(mktemp)
+trap 'rm -f "$entries" "$suites" "$heat"' EXIT
 for f in *.json */*.json; do
 	[ -f "$f" ] || continue
 	[ "$f" = index.json ] && continue
+	[ "$f" = heat.json ] && continue
 	# a result's failure gallery rides along with it but isn't a result
 	case $f in *.gallery.json) continue ;; esac
 	case $f in */*) archived=true ;; *) archived=false ;; esac
@@ -39,6 +43,8 @@ for f in *.json */*.json; do
 		printf '{"%s": {"count": %s, "names": "%s"}}\n' "$id" "$count" "$names"
 	done | jq -s 'add')
 	jq -c --argjson sections "$sections" '{(.suite.hash): {name: .suite.name, tier: .suite.tier, profiles: (.profiles | length), sections: $sections}}' "$f" >>"$suites"
+	jq -c --arg file "$f" '{($file): ([.sections[] | select(.id == "cases" or .id == "libraries") | .id as $s | .tests[] | {key: "\($s)/\(.name)", value: .results}] | from_entries)}' "$f" >>"$heat"
 done
+jq -sc 'add // {}' "$heat" >heat.json
 jq -n --slurpfile e "$entries" --slurpfile s "$suites" '{results: ($e | sort_by(.archived, (.tier != "quick"), -(.score.passed / .score.total), .decompiler)), suites: ($s | add)}' >index.json
 echo "indexed $(jq '.results | length' index.json) results in $(pwd)/index.json"

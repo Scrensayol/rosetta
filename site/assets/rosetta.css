@@ -545,3 +545,24 @@ footer a:hover { color: var(--accent); }
 /* .meta styles its values as a row's last span: undo that inside the ai popover */
 .meta .dc-pop span:last-child { margin-left: 0; text-align: left; }
 .meta .dc-pop .dc-pop-h { color: var(--text-dim); }
+/* ---- where they break / over the suites ---- */
+.heat-scroll { overflow-x: auto; scrollbar-width: thin; }
+.heat table, .board table.hist { width: 100%; border-collapse: collapse; font-size: 13px; }
+.heat th.hc { text-align: center; vertical-align: bottom; padding: 12px 6px 8px; font-weight: 600; min-width: 64px; }
+.heat th.hc span { display: block; color: var(--text-muted); }
+.heat th.hc small { display: block; font-weight: 400; color: var(--text-dim); font-size: 11px; }
+.heat td { height: 30px; padding: 0 6px; border-top: 1px solid rgba(255, 255, 255, 0.04); }
+.heat tbody tr:hover { background: var(--hover); }
+.heat tbody tr { cursor: default; }
+.heat td.hc .dots { justify-content: center; }
+.heat td.hc .dot { width: 6px; height: 14px; }
+/* passes are the background here, what breaks is the point */
+.heat td.hc .dot.p { opacity: 0.3; }
+.heat td.hc .dot.r { opacity: 0.75; }
+.heat .ht { position: sticky; left: 0; background: var(--surface-panel); padding-left: 14px; white-space: nowrap; min-width: 190px; }
+.heat .ht small { margin-left: 8px; color: var(--text-dim); font-size: 11px; font-variant-numeric: tabular-nums; }
+.board table.hist td { height: 44px; }
+.board table.hist tbody tr { cursor: default; }
+.hist td.num { min-width: 96px; font-variant-numeric: tabular-nums; }
+.hbar { height: 3px; background: rgba(255, 255, 255, 0.06); margin-bottom: 5px; }
+.hbar i { display: block; height: 100%; background: var(--accent); }
