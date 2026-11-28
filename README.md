@@ -153,11 +153,11 @@ obfuscator's VM, decoders and flattened control flow all have to survive. A prog
 obfuscator breaks counts as unusable. `rosetta obfuscate-check` shows how many survive at each
 level, and `rosetta obfuscate <file> --level N` prints what a program becomes.
 
-| level | obfuscator | programs kept (rosetta-5, of 166) | average size |
+| level | obfuscator | programs kept (rosetta-5, of 171) | average size |
 | --- | --- | --- | --- |
-| o1 | Prometheus Weak: flattened control flow, a constant array | 145 | 50 KB |
-| o2 | Prometheus Medium: a VM, encrypted strings, flattening outside the VM, numbers as expressions | 129 | 1.25 MB |
-| o3 | Prometheus Strong: all of the above, flattening inside the VM too | 128 | 1.27 MB |
+| o1 | Prometheus Weak: flattened control flow, a constant array | 150 | 50 KB |
+| o2 | Prometheus Medium: a VM, encrypted strings, flattening outside the VM, numbers as expressions | 134 | 1.25 MB |
+| o3 | Prometheus Strong: all of the above, flattening inside the VM too | 133 | 1.26 MB |
 | o4 | Hercules: compiled to Lua 5.1 bytecode for its own interpreter, then junk control flow, junk code, renaming, a wrapper, compression | 33 | 75 KB |
 
 The obfuscated tier's profiles are `O0g1+o1`, `O1g1+o4`, `O2g1+o3`, `O0g2+o2`, `O1g2+o3` and
