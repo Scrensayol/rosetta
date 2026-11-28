@@ -6,7 +6,7 @@ use std::rc::Rc;
 
 use crate::rng::Rng;
 
-pub const GENERATOR_VERSION: &str = "typed-v2";
+pub const GENERATOR_VERSION: &str = "typed-v3";
 
 // Installed in the VM before every program as the global `out`, so it's no part of what
 // gets decompiled.
@@ -215,6 +215,7 @@ struct Gen {
     call_depth: u32,
     straight: bool,
     no_loops: bool,
+    nasty: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, clap::ValueEnum)]
@@ -224,6 +225,24 @@ pub enum Grammar {
     Straight,
     // everything but loops
     Branches,
+    // Full, meaner: longer units nested deeper, two or three templates each, deeper expressions,
+    // more vararg functions with `...` and multi-value calls spread into argument lists, values
+    // rotated and swapped through multiple assignment, and closures that change their upvalues
+    // from inside loops
+    Nasty,
+}
+
+// the grammar and name of the generated program a bench seed makes: odd seeds are nasty ones
+pub fn bench_program(seed: u64) -> (Grammar, String) {
+    if seed % 2 == 1 { (Grammar::Nasty, format!("nasty{seed}")) } else { (Grammar::Full, format!("seed{seed}")) }
+}
+
+// the other way round, for a program a result names
+pub fn bench_seed(name: &str) -> Option<(Grammar, u64)> {
+    if let Some(s) = name.strip_prefix("nasty") {
+        return s.parse().ok().map(|s| (Grammar::Nasty, s));
+    }
+    name.strip_prefix("seed").and_then(|s| s.parse().ok()).map(|s| (Grammar::Full, s))
 }
 
 pub fn generate(seed: u64, grammar: Grammar) -> Program {
@@ -237,7 +256,8 @@ pub fn generate(seed: u64, grammar: Grammar) -> Program {
         walking: Vec::new(),
         call_depth: 0,
         straight: grammar == Grammar::Straight,
-        no_loops: grammar != Grammar::Full,
+        no_loops: !matches!(grammar, Grammar::Full | Grammar::Nasty),
+        nasty: grammar == Grammar::Nasty,
     };
     let units = (0..g.rng.range(4, 8)).map(|_| g.unit()).collect();
     Program { units }
@@ -245,14 +265,16 @@ pub fn generate(seed: u64, grammar: Grammar) -> Program {
 
 impl Gen {
     fn unit(&mut self) -> Node {
-        self.stmts_left = self.rng.range(6, 20) as usize;
+        self.stmts_left = if self.nasty { self.rng.range(14, 32) } else { self.rng.range(6, 20) } as usize;
         self.scopes.push(Vec::new());
         let mut body = Vec::new();
-        if self.rng.chance(45) {
+        let families = if self.nasty { self.rng.range(2, 3) } else { self.rng.chance(45) as i64 };
+        for _ in 0..families {
             self.family(&mut body);
         }
+        let depth = if self.nasty { 4 } else { 3 };
         while self.stmts_left > 0 {
-            self.stmt(3, &mut body);
+            self.stmt(depth, &mut body);
         }
         body.push(self.observe_all());
         self.scopes.pop();
@@ -296,6 +318,11 @@ impl Gen {
     fn pick_var(&mut self, test: impl Fn(&Var) -> bool) -> Option<Var> {
         let vars = self.visible().into_iter().filter(|v| test(v)).collect::<Vec<_>>();
         (!vars.is_empty()).then(|| vars[self.rng.below(vars.len())].clone())
+    }
+
+    // expression depth: one more in a nasty program
+    fn deep(&self, d: u32) -> u32 {
+        d + self.nasty as u32
     }
 
     fn scalar_ty(&mut self) -> Ty {
@@ -359,6 +386,20 @@ impl Gen {
             for _ in 0..self.rng.below(4) {
                 let ty = self.scalar_ty();
                 args.push(self.expr(&ty, d));
+            }
+            // a nasty program spreads `...` or every value of a call into the extra arguments
+            if self.nasty && self.rng.chance(45) {
+                if self.fns.last().unwrap().vararg && self.rng.chance(50) {
+                    args.push("...".into());
+                } else if self.call_depth < 2
+                    && let Some(var) = self.pick_var(|v| matches!(&v.ty, Ty::Fun(s) if s.rets.len() > 1))
+                {
+                    let Ty::Fun(inner) = &var.ty else { unreachable!() };
+                    self.call_depth += 1;
+                    let call = format!("{}({})", var.name, self.args(inner, 0));
+                    self.call_depth -= 1;
+                    args.push(call);
+                }
             }
         }
         args.join(", ")
@@ -532,6 +573,14 @@ impl Gen {
         self.stmts_left = self.stmts_left.saturating_sub(1);
         let in_loop = !self.fns.last().unwrap().loops.is_empty();
         let in_fn = self.fns.last().unwrap().rets.is_some();
+        if self.nasty && self.rng.chance(25) {
+            match self.rng.below(4) {
+                0 => return self.rotate_stmt(out),
+                1 if self.fns.last().unwrap().vararg => return self.vararg_stmt(out),
+                2 if depth > 0 && !self.no_loops => return self.mutator_stmt(out),
+                _ => {}
+            }
+        }
         if self.straight {
             return match self.rng.below(100) {
                 0..=27 => self.local_stmt(out),
@@ -597,7 +646,8 @@ impl Gen {
                 continue;
             }
             let ty = self.scalar_ty();
-            exprs.push(self.expr(&ty, 3));
+            let d = self.deep(3);
+            exprs.push(self.expr(&ty, d));
         }
         if self.rng.chance(15)
             && let Some(var) = self.pick_var(|v| matches!(&v.ty, Ty::Fun(s) if s.rets.len() > 1))
@@ -759,7 +809,7 @@ impl Gen {
     }
 
     fn if_stmt(&mut self, depth: u32, out: &mut Vec<Node>) {
-        let cond = self.cond(3);
+        let cond = self.cond(self.deep(3));
         let body = self.block(depth - 1, 4);
         out.push(Node::open(format!("if {cond} then"), body));
         for _ in 0..self.rng.below(3) {
@@ -899,7 +949,7 @@ impl Gen {
     fn function_stmt(&mut self, depth: u32, out: &mut Vec<Node>) {
         let params = (0..self.rng.below(4)).map(|_| self.scalar_ty()).collect::<Vec<_>>();
         let rets = (0..self.rng.range(0, 3)).map(|_| self.scalar_ty()).collect::<Vec<_>>();
-        let vararg = self.rng.chance(15);
+        let vararg = self.rng.chance(if self.nasty { 50 } else { 15 });
         let names = params.iter().map(|_| self.fresh("p")).collect::<Vec<_>>();
         let mut list = names.clone();
         if vararg {
@@ -911,7 +961,7 @@ impl Gen {
         for (name, ty) in names.iter().zip(&params) {
             self.declare(name.clone(), ty.clone(), true);
         }
-        let mut body = self.stmts(depth.min(2), 5);
+        let mut body = self.stmts(depth.min(if self.nasty { 3 } else { 2 }), 5);
         let values = self.return_values();
         if !values.is_empty() {
             body.push(Node::leaf(format!("return {values}")));
@@ -927,6 +977,109 @@ impl Gen {
         };
         out.push(Node::block(header, body, "end"));
         self.declare(name, Ty::Fun(Rc::new(Sig { params, rets, vararg })), false);
+    }
+
+    // ---- nasty statements ----
+
+    // values moved through multiple assignment, where every right-hand side is read before
+    // anything is written: three rotated, a pair stepped like fibonacci, two elements swapped, a
+    // variable and an element exchanged
+    fn rotate_stmt(&mut self, out: &mut Vec<Node>) {
+        let scalar = |v: &Var| v.mutable && matches!(v.ty, Ty::Num | Ty::Str | Ty::Bool | Ty::Any);
+        match self.rng.below(4) {
+            0 => {
+                let Some(a) = self.pick_var(scalar) else { return self.multi_assign(out) };
+                let mut same = self.visible().into_iter().filter(|v| scalar(v) && v.ty == a.ty && v.name != a.name).collect::<Vec<_>>();
+                if same.len() < 2 {
+                    return self.multi_assign(out);
+                }
+                let b = same.remove(self.rng.below(same.len()));
+                let c = same.remove(self.rng.below(same.len()));
+                out.push(Node::leaf(format!("{0}, {1}, {2} = {1}, {2}, {0}", a.name, b.name, c.name)));
+            }
+            1 => {
+                let num = |v: &Var| v.mutable && v.ty == Ty::Num;
+                let Some(a) = self.pick_var(num) else { return self.multi_assign(out) };
+                let Some(b) = self.pick_var(|v| num(v) && v.name != a.name) else { return self.multi_assign(out) };
+                let op = self.rng.pick(&["+", "-", "*"]);
+                out.push(Node::leaf(format!("{0}, {1} = {1}, {0} {op} {1}", a.name, b.name)));
+            }
+            2 => {
+                let Some(t) = self.pick_var(|v| matches!(&v.ty, Ty::Arr(_, n) if *n >= 2)) else { return self.multi_assign(out) };
+                let Ty::Arr(_, len) = t.ty else { unreachable!() };
+                let i = self.rng.range(1, len as i64);
+                let j = (i % len as i64) + 1;
+                out.push(Node::leaf(format!("{0}[{i}], {0}[{j}] = {0}[{j}], {0}[{i}]", t.name)));
+            }
+            _ => {
+                let Some(t) = self.pick_var(|v| matches!(&v.ty, Ty::Arr(_, n) if *n >= 1)) else { return self.multi_assign(out) };
+                let Ty::Arr(elem, len) = &t.ty else { unreachable!() };
+                let elem = (**elem).clone();
+                let Some(x) = self.pick_var(|v| v.mutable && v.ty == elem) else { return self.multi_assign(out) };
+                let i = self.rng.range(1, *len as i64);
+                out.push(Node::leaf(format!("{0}, {1}[{i}] = {1}[{i}], {0}", x.name, t.name)));
+            }
+        }
+    }
+
+    // in a vararg function: all of `...` printed, some of it taken into locals, one value of it
+    fn vararg_stmt(&mut self, out: &mut Vec<Node>) {
+        let label = self.label();
+        match self.rng.below(3) {
+            0 => out.push(Node::leaf(format!("out({label}, ...)"))),
+            1 => {
+                let names = (0..self.rng.range(1, 3)).map(|_| self.fresh("va")).collect::<Vec<_>>();
+                out.push(Node::leaf(format!("local {} = ...", names.join(", "))));
+                for name in names {
+                    self.declare(name, Ty::Any, true);
+                }
+            }
+            _ => out.push(Node::leaf(format!("out({label}, select({}, ...), (...), select(\"#\", ...))", self.rng.range(1, 3)))),
+        }
+    }
+
+    // closures that change an upvalue from inside a loop, interleaved with the loop changing it
+    // directly, and closures made per iteration that keep a per-iteration local of their own
+    fn mutator_stmt(&mut self, out: &mut Vec<Node>) {
+        let v = match self.pick_var(|v| v.mutable && v.ty == Ty::Num) {
+            Some(v) => v.name,
+            None => {
+                let name = self.fresh("n");
+                out.push(Node::leaf(format!("local {name} = {}", self.small())));
+                self.declare(name.clone(), Ty::Num, true);
+                name
+            }
+        };
+        let (f, fs, i) = (self.fresh("bump"), self.fresh("fs"), self.fresh("i"));
+        let k = self.rng.range(2, 4);
+        let (l1, l2) = (self.label(), self.label());
+        let (a, b) = (self.small(), self.small());
+        let named = self.rng.chance(50);
+        let lines = if named {
+            vec![
+                format!("local function {f}(x) {v} += x return {v} end"),
+                format!("for {i} = 1, {k} do"),
+                format!("	if {i} % 2 == 0 then {f}({i}) else {v} -= {a} end"),
+                format!("	if {v} > 1e6 then break end"),
+                "end".into(),
+                format!("out({l1}, {v}, {f}({b}))"),
+            ]
+        } else {
+            vec![
+                format!("local {fs} = {{}}"),
+                format!("for {i} = 1, {k} do"),
+                format!("	local c = {i} * {a}"),
+                format!("	{fs}[{i}] = function() {v} += c c += 1 return {v} + c end"),
+                format!("	{v} -= {b}"),
+                "end".into(),
+                format!("out({l1}, {fs}[1](), {fs}[{k}](), {fs}[1](), {v})"),
+                format!("out({l2}, {v})"),
+            ]
+        };
+        out.push(Node::leaf(lines.join("\n")));
+        if named {
+            self.declare(f, Ty::Fun(Rc::new(Sig { params: vec![Ty::Num], rets: vec![Ty::Num], vararg: false })), false);
+        }
     }
 
     // ---- templates for bug classes random statements rarely line up ----

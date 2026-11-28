@@ -18,7 +18,7 @@ use serde::Serialize;
 use crate::{
     decompiler::{Decompiler, External},
     gallery,
-    generator::{self, Grammar},
+    generator,
     luau::{Extra, Library, Profile},
     mutate,
     quality::Summary,
@@ -292,10 +292,14 @@ fn sections(tier: Tier) -> Vec<Section> {
     let generated = seeds
         .clone()
         .into_par_iter()
-        .map(|seed| Program {
-            name: format!("seed{seed}"),
+        .map(|seed| {
+            let (grammar, name) = generator::bench_program(seed);
+            (grammar, name, seed)
+        })
+        .map(|(grammar, name, seed)| Program {
+            name,
             about: None,
-            source: generator::generate(seed, Grammar::Full).render(),
+            source: generator::generate(seed, grammar).render(),
             extra: Extra::default(),
             library: None,
         })

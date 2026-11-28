@@ -76,7 +76,10 @@ run in the same one.
   LibDeflate, bump.lua, binaryheap.lua, semver.lua, md5.lua, Lua Fun). Only the library is
   decompiled, then its own test suite runs against the output.
   See [libraries/README.md](libraries/README.md).
-- **generated**: random programs built from a seed.
+- **generated**: random programs built from a seed. Half of them (`nasty<seed>`, odd seeds) come
+  from a meaner grammar: longer, nested deeper, more templates, `...` and multi-value calls spread
+  into argument lists, values rotated through multiple assignment, and closures that change their
+  upvalues from inside loops.
 - **mutants**: the cases mutated over and over, keeping only the ones whose bytecode shows
   something new.
 
@@ -93,10 +96,10 @@ cargo build --release
 
 | tier | programs | round trips |
 | --- | --- | --- |
-| quick | the 49 cases, 11 libraries, and the 100 generated programs and mutants with the most bytecode features | 960 |
-| full | the cases, libraries, 1000 generated programs and 1000 mutants | 12,360 |
-| hard-quick / hard-full | the same programs with their bytecode rewritten first | 960 / 12,360 |
-| obfuscated | quick's programs, obfuscated as source first | 960 |
+| quick | the 55 cases, 11 libraries, and the 100 generated programs and mutants with the most bytecode features | 996 |
+| full | the cases, libraries, 1000 generated programs and 1000 mutants | 12,396 |
+| hard-quick / hard-full | the same programs with their bytecode rewritten first | 996 / 12,396 |
+| obfuscated | quick's programs, obfuscated as source first | 996 |
 
 `bench` writes `<name>-<tier>.json` with every program's verdict at every profile.
 `--options name=...` records the settings a decompiler ran with, which the result page shows. `--gallery`

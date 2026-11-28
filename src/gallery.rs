@@ -11,7 +11,7 @@ use serde::Serialize;
 
 use crate::{
     decompiler::Decompiler,
-    generator::{self, Grammar},
+    generator,
     luau::{Ending, Library, Observation, Profile},
     mutate, reduce,
     roundtrip::{self, Kind, Verdict},
@@ -115,9 +115,9 @@ pub fn entry(
     let mut reduced = None;
     if reduce && library.is_none() {
         let same = |text: &str| roundtrip::check(text, None, profile, decompiler).kind == kind;
-        let smaller = match name.strip_prefix("seed").and_then(|s| s.parse::<u64>().ok()) {
-            Some(seed) if section == "generated" => {
-                let (program, _) = reduce::reduce(&generator::generate(seed, Grammar::Full), |p| same(&p.render()), REDUCE_BUDGET);
+        let smaller = match generator::bench_seed(name) {
+            Some((grammar, seed)) if section == "generated" => {
+                let (program, _) = reduce::reduce(&generator::generate(seed, grammar), |p| same(&p.render()), REDUCE_BUDGET);
                 program.render()
             }
             _ => mutate::reduce(source, same, REDUCE_BUDGET),
