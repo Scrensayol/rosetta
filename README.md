@@ -93,10 +93,10 @@ cargo build --release
 
 | tier | programs | round trips |
 | --- | --- | --- |
-| quick | the 42 cases, 6 libraries, and the 100 generated programs and mutants with the most bytecode features | 888 |
-| full | the cases, libraries, 1000 generated programs and 1000 mutants | 12,282 |
-| hard-quick / hard-full | the same programs with their bytecode rewritten first | 888 / 12,282 |
-| obfuscated | quick's programs, obfuscated as source first | 888 |
+| quick | the 49 cases, 11 libraries, and the 100 generated programs and mutants with the most bytecode features | 960 |
+| full | the cases, libraries, 1000 generated programs and 1000 mutants | 12,360 |
+| hard-quick / hard-full | the same programs with their bytecode rewritten first | 960 / 12,360 |
+| obfuscated | quick's programs, obfuscated as source first | 960 |
 
 `bench` writes `<name>-<tier>.json` with every program's verdict at every profile.
 `--options name=...` records the settings a decompiler ran with, which the result page shows. `--gallery`
