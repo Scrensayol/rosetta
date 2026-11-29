@@ -183,31 +183,32 @@ runs the harder generated programs past the step budget.
 
 ## Results
 
-Suite rosetta-4, run 2026-11-27 and 28. Round trips passed (obfuscated is out of about 818
-usable, the others out of 888 and 12,282):
+Suite rosetta-5, run 2026-11-28 and 29. Round trips passed (obfuscated is out of 615 or 616
+usable, the others out of 1,062 and 12,462):
 
 | decompiler | quick | full | hard-quick | hard-full | obfuscated | wrong (full / hard-full / obfuscated) |
 | --- | --- | --- | --- | --- | --- | --- |
-| luarust 2.5 | 888 | 12,281 | 888 | 12,281 | 603 | 0 / 1 / 211 |
-| sunberry 0.5.7 | 888 | 12,273 | 876 | 12,182 | 47 | 9 / 17 / 0 |
-| Composite rust | 887 | 12,262 | 887 | 12,259 | 324 | 6 / 6 / 2 |
-| luacid | 886 | 12,244 | 628 | 8,868 | 361 | 38 / 1,081 / 20 |
-| Composite luau | 841 | 12,239 | 864 | 12,234 | 609 | 25 / 29 / 0 |
-| lua.expert | 888 | 12,081 | 288 | 3,953 | 665 | 8 / 2 / 0 |
-| Tovek 2.7 | 868 | 12,046 | 277 | 3,987 | 761 | 4 / 1 / 0 |
-| Oracle v2 | 864 | 11,945 | 549 | 7,955 | 796 | 337 / 1,167 / 0 |
-| sunberry (old core) | 652 | 9,177 | 120 | 1,579 | 0 | 3,105 / 10,703 / 817 |
-| Fission 1.0.5-beta | 597 | 8,565 | 172 | 2,497 | 444 | 3,717 / 9,785 / 362 |
+| sunberry 0.5.7 | 1,052 | 12,444 | 585 | 6,919 | 103 | 0 / 23 / 0 |
+| Composite rust | 1,047 | 12,417 | 806 | 9,462 | 438 | 32 / 53 / 0 |
+| Composite luau | 1,045 | 12,405 | 691 | 8,398 | 420 | 25 / 484 / 0 |
+| luacid | 1,050 | 12,290 | 364 | 4,622 | 216 | 164 / 2,300 / 14 |
+| luarust 2.7.1 | 1,045 | 12,288 | 1,011 | 12,023 | 401 | 165 / 425 / 88 |
+| lua.expert | 1,035 | 12,087 | 160 | 1,828 | 481 | 176 / 1 / 0 |
+| Tovek 2.7 | 966 | 11,900 | 161 | 1,840 | 490 | 38 / 0 / 0 |
+| Oracle v2 | 989 | 11,740 | 366 | 4,273 | 463 | 720 / 1,393 / 0 |
+| sunberry (old core) | 684 | 8,259 | 99 | 706 | 0 | 4,195 / 11,751 / 614 |
 
-"wrong" counts wrong output plus output that doesn't recompile: luarust's 211 on the obfuscated
-tier don't recompile, Fission's and the old core's are mostly wrong. rosetta-4 grades what a
-program leaves behind as well as what it prints, which is most of why Fission and the old core
-fell from rosetta-3. Oracle gets the most of the obfuscated tier and nothing wrong there; sunberry
-fails nearly all of it (crashes and timeouts on the obfuscators' VMs) but isn't wrong either.
+"wrong" counts wrong output plus output that doesn't recompile: luarust's 88 on the obfuscated
+tier don't recompile, and most of luacid's hard-full ones don't either. The hard tiers got
+meaner in rosetta-5 (x4 lies in the debug info, x5 writes control flow no compiler writes, two
+profiles strip debug info to level 0), and only luarust still gets most of hard-full. Tovek gets
+the most of the obfuscated tier and is wrong nowhere on hard-full or obfuscated; sunberry fails
+most of the obfuscated tier but isn't wrong there either. The obfuscated tier's usable count is
+615 or 616 because one md5 variant runs close to the time limit: usable in five runs, not in four.
 Composite runs as two rows, one per backend (`?backend=luau` or `rust`), each result naming the
-Composite build it ran on (Composite redeployed during the luau runs, so luau's hard-full ran on
-a newer build than its other three tiers). Per-test verdicts, failures, readability and "same calls" for every run
-are on [the website](https://rosetta.wtf/), and rosetta-3's results are archived there.
+Composite build it ran on; Composite redeployed during both obfuscated runs. Fission has no
+rosetta-5 run yet. Per-test verdicts, failures, readability and "same calls" for every run are
+on [the website](https://rosetta.wtf/), and rosetta-4's results are archived there.
 
 Rosetta started inside sunberry and shares its author, so be suspicious: everything needed to
 rerun these numbers is here, and cases that break sunberry are as welcome as any other.
