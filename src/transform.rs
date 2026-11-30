@@ -37,7 +37,7 @@ use crate::{
 
 pub const LEVELS: u8 = 5;
 // Bump when a rewrite changes: the hard tier's fingerprint includes it
-pub const VERSION: &str = "transform-4";
+pub const VERSION: &str = "transform-5";
 
 mod op {
     pub const NOP: u8 = 0;
