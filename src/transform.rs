@@ -28,7 +28,7 @@
 // turns pieces off, and ROSETTA_TRANSFORM_ONLY=a-b rewrites only those functions, to find what
 // breaks a program or a decompiler
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 
 use crate::{
     chunk::{Chunk, Constant, Feedback, Proto},
@@ -847,7 +847,8 @@ fn duplicate_blocks(ins: Vec<Ins>, rng: &mut Rng) -> Vec<Ins> {
 // Level 5: returns that are word for word the same become jumps to one of them, so a function
 // has one shared exit instead of a return where each return statement was
 fn merge_returns(ins: Vec<Ins>, rng: &mut Rng) -> Vec<Ins> {
-    let mut first: HashMap<u32, Vec<usize>> = HashMap::new();
+    // ordered so the rng draws happen in the same order on every run
+    let mut first: BTreeMap<u32, Vec<usize>> = BTreeMap::new();
     for (k, i) in ins.iter().enumerate() {
         if i.op == op::RETURN {
             first.entry(i.word).or_default().push(k);
