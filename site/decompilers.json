@@ -1,5 +1,38 @@
 {
 	"_about": "What each decompiler's page (decompiler?name=...) shows, keyed by the name a result file gives (decompiler.name). Every field is optional: leave out what isn't known rather than guess. icon: a logo in assets/logos/; by: who makes it, a name, { name, url } or a list of them; about: one sentence; story: where it came from, a short paragraph; released: when it came out, as text; site, discord: links; open_source: true or false; source: its code, if public; fork_of: what it was forked from, oldest last [{ name, url }]; ai: { label, agents: [model names], from: where the list comes from }; use: buttons for where to run or get it [{ label, url }]; access: web, self-hosted or local binary; pricing: { model: free | freemium | paid, note }; plans: [{ name, price, period, blurb, features: [[label, value]], highlight, providers: [{ name, logo, available }], note }]; plans_note: under the plans; limits: api rate limits; related: other names on the board that are the same project; links: more [{ label, url }].",
+	"annonya": {
+		"by": {
+			"name": "AnnonyA",
+			"url": "https://github.com/AnnonyA"
+		},
+		"about": "an mit-licensed, open-source static luau decompiler written in typescript.",
+		"story": "AnnonyA asked rosetta to benchmark it independently, after measuring it on rosetta-3 themselves. it reconstructs source without running the bytecode, and recovers names and types from what the bytecode gives it, including an offline catalog of the roblox api. it runs as a cli, a library, an http server, or in the browser as luvex. rosetta runs its cli with default options, the same way its own rosetta runner does, minus the header line that stamps the time.",
+		"site": "https://annonya.github.io/Luau-decompiler/",
+		"open_source": true,
+		"source": "https://github.com/AnnonyA/Luau-decompiler",
+		"ai": {
+			"label": "ai assisted",
+			"agents": [
+				"Codex",
+				"arena-agent"
+			],
+			"from": "co-author lines and commit authors in its git history"
+		},
+		"use": [
+			{
+				"label": "luvex (browser)",
+				"url": "https://annonya.github.io/Luau-decompiler/"
+			},
+			{
+				"label": "github",
+				"url": "https://github.com/AnnonyA/Luau-decompiler"
+			}
+		],
+		"access": "local binary",
+		"pricing": {
+			"model": "free"
+		}
+	},
 	"composite": {
 		"by": { "name": "upio", "url": "https://www.upio.dev/" },
 		"about": "a free, closed-source luau decompiler you use from the web.",

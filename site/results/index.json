@@ -1,32 +1,60 @@
 {
   "results": [
     {
-      "file": "sunberry-quick.json",
-      "sha256": "6a9c42f6aed785a639950f5f7d29298094b09d3dc473c89a02153f85209ba55a",
-      "decompiler": "sunberry",
-      "version": "0.5.7",
+      "file": "annonya-quick.json",
+      "sha256": "a5d98371a1fe8b0de37a952683850eede088a8d97a6dc0abb688bae8ebc65b0b",
+      "decompiler": "annonya",
+      "version": "0.2.0-8209bed",
       "options": null,
       "tier": "quick",
       "hash": "129598ee2db56d2e",
       "score": {
-        "passed": 1052,
+        "passed": 1062,
         "total": 1062
       },
       "totals": {
-        "pass": 1052,
-        "refused": 6,
-        "decompile_failed": 4
+        "pass": 1062
       },
       "same_calls": {
-        "passed": 1037,
-        "total": 1052
+        "passed": 1038,
+        "total": 1062
       },
       "same_output": {
-        "passed": 1052,
-        "total": 1052
+        "passed": 1062,
+        "total": 1062
       },
-      "created": "2026-11-28T13:04:52Z",
-      "seconds": 108.56,
+      "created": "2026-11-30T18:20:16Z",
+      "seconds": 684.37,
+      "web": false,
+      "archived": false,
+      "levels": null
+    },
+    {
+      "file": "sunberry-quick.json",
+      "sha256": "19fab4b4ad43603349ec635d2bdfc072755f4b6abdaf13b55e0d5d1258d5d127",
+      "decompiler": "sunberry",
+      "version": "0.5.7-c2e089e",
+      "options": null,
+      "tier": "quick",
+      "hash": "129598ee2db56d2e",
+      "score": {
+        "passed": 1058,
+        "total": 1062
+      },
+      "totals": {
+        "pass": 1058,
+        "refused": 4
+      },
+      "same_calls": {
+        "passed": 1043,
+        "total": 1058
+      },
+      "same_output": {
+        "passed": 1058,
+        "total": 1058
+      },
+      "created": "2026-11-30T20:24:11Z",
+      "seconds": 30.82,
       "web": false,
       "archived": false,
       "levels": null
@@ -283,29 +311,54 @@
       "levels": null
     },
     {
-      "file": "sunberry-full.json",
-      "sha256": "d741b25bbb13a0fd8127ea2320bcf0228a3c915332f4de06b3489da1fc8ba0f8",
-      "decompiler": "sunberry",
-      "version": "0.5.7",
+      "file": "annonya-full.json",
+      "sha256": "dfec492bbad335f2c1afae4bf398b600b22ee6e1087d4fbab4df2daf328ab0a0",
+      "decompiler": "annonya",
+      "version": "0.2.0-8209bed",
       "options": null,
       "tier": "full",
       "hash": "16300d0b4cefd55f",
       "score": {
-        "passed": 12444,
+        "passed": 12462,
         "total": 12462
       },
       "totals": {
-        "pass": 12444,
-        "refused": 14,
-        "decompile_failed": 4
+        "pass": 12462
       },
       "same_calls": {
-        "passed": 12410,
-        "total": 12444
+        "passed": 12273,
+        "total": 12462
       },
       "same_output": null,
-      "created": "2026-11-28T13:17:49Z",
-      "seconds": 162.05,
+      "created": "2026-11-30T19:24:16Z",
+      "seconds": 2916.1,
+      "web": false,
+      "archived": false,
+      "levels": null
+    },
+    {
+      "file": "sunberry-full.json",
+      "sha256": "59026160b49cf7703de6f5d936d0dd578f5e39512298bd0684cd294012c69da2",
+      "decompiler": "sunberry",
+      "version": "0.5.7-c2e089e",
+      "options": null,
+      "tier": "full",
+      "hash": "16300d0b4cefd55f",
+      "score": {
+        "passed": 12450,
+        "total": 12462
+      },
+      "totals": {
+        "pass": 12450,
+        "refused": 12
+      },
+      "same_calls": {
+        "passed": 12416,
+        "total": 12450
+      },
+      "same_output": null,
+      "created": "2026-11-30T20:28:03Z",
+      "seconds": 122.54,
       "web": false,
       "archived": false,
       "levels": null
@@ -449,6 +502,108 @@
       "web": true,
       "archived": false,
       "levels": null
+    },
+    {
+      "file": "annonya-hard-quick.json",
+      "sha256": "c14078f4099f64caa759a1395fa9a231d61da1697cc8c6f5de78ac684c8aceee",
+      "decompiler": "annonya",
+      "version": "0.2.0-8209bed",
+      "options": null,
+      "tier": "hard-quick",
+      "hash": "db02ce1f12c40fb3",
+      "score": {
+        "passed": 1029,
+        "total": 1062
+      },
+      "totals": {
+        "pass": 1029,
+        "decompile_failed": 1,
+        "mismatch": 32
+      },
+      "same_calls": {
+        "passed": 1016,
+        "total": 1028
+      },
+      "same_output": {
+        "passed": 1029,
+        "total": 1029
+      },
+      "created": "2026-11-30T18:35:33Z",
+      "seconds": 908.57,
+      "web": false,
+      "archived": false,
+      "levels": {
+        "5": {
+          "total": 354,
+          "passed": 321
+        },
+        "2": {
+          "total": 177,
+          "passed": 177
+        },
+        "4": {
+          "total": 177,
+          "passed": 177
+        },
+        "1": {
+          "total": 177,
+          "passed": 177
+        },
+        "3": {
+          "total": 177,
+          "passed": 177
+        }
+      }
+    },
+    {
+      "file": "annonya-hard-full.json",
+      "sha256": "e6dab5d7b5473fe49f23d777726ee02bf1ea3cc35e3371d3b967d09767ab3853",
+      "decompiler": "annonya",
+      "version": "0.2.0-8209bed",
+      "options": null,
+      "tier": "hard-full",
+      "hash": "ad8a34b8fcbae89c",
+      "score": {
+        "passed": 12024,
+        "total": 12462
+      },
+      "totals": {
+        "pass": 12024,
+        "decompile_failed": 1,
+        "recompile_failed": 1,
+        "mismatch": 436
+      },
+      "same_calls": {
+        "passed": 11851,
+        "total": 12023
+      },
+      "same_output": null,
+      "created": "2026-11-30T20:23:33Z",
+      "seconds": 3552.88,
+      "web": false,
+      "archived": false,
+      "levels": {
+        "5": {
+          "total": 4154,
+          "passed": 3716
+        },
+        "2": {
+          "total": 2077,
+          "passed": 2077
+        },
+        "4": {
+          "total": 2077,
+          "passed": 2077
+        },
+        "1": {
+          "total": 2077,
+          "passed": 2077
+        },
+        "3": {
+          "total": 2077,
+          "passed": 2077
+        }
+      }
     },
     {
       "file": "luarust-hard-full.json",
@@ -1136,83 +1291,78 @@
     },
     {
       "file": "sunberry-hard-full.json",
-      "sha256": "6487e0f867b9ab2da315c867249ef5d8590b68a07fa4c0e4b4e0366ba63aa43a",
+      "sha256": "0363453342ff8ecb3f51a646828915ab980c79e1f642c7ecff2a8dc482555fd0",
       "decompiler": "sunberry",
-      "version": "0.5.7",
+      "version": "0.5.7-c2e089e",
       "options": null,
       "tier": "hard-full",
-      "hash": "392df08259c2d2e7",
+      "hash": "ad8a34b8fcbae89c",
       "score": {
-        "passed": 6919,
+        "passed": 6954,
         "total": 12462
       },
       "totals": {
-        "pass": 6919,
-        "refused": 5515,
-        "decompile_failed": 5,
-        "recompile_failed": 3,
-        "mismatch": 20
+        "pass": 6954,
+        "refused": 5508
       },
       "same_calls": {
-        "passed": 6889,
-        "total": 6919
+        "passed": 6924,
+        "total": 6954
       },
       "same_output": null,
-      "created": "2026-11-28T13:35:58Z",
-      "seconds": 1085.55,
+      "created": "2026-11-30T20:37:14Z",
+      "seconds": 547.04,
       "web": false,
       "archived": false,
       "levels": {
         "5": {
           "total": 4154,
-          "passed": 263
+          "passed": 277
         },
         "2": {
           "total": 2077,
-          "passed": 1998
+          "passed": 1999
         },
         "4": {
           "total": 2077,
-          "passed": 543
+          "passed": 561
         },
         "1": {
           "total": 2077,
-          "passed": 2076
+          "passed": 2077
         },
         "3": {
           "total": 2077,
-          "passed": 2039
+          "passed": 2040
         }
       }
     },
     {
       "file": "sunberry-hard-quick.json",
-      "sha256": "e356d229552962556bab7d677019c5086f13df42d5548642d065bfbfd1108202",
+      "sha256": "6af1efe98c75c228304705c1a72907244dda3f375327804f10d5dcfa7db290df",
       "decompiler": "sunberry",
-      "version": "0.5.7",
+      "version": "0.5.7-c2e089e",
       "options": null,
       "tier": "hard-quick",
-      "hash": "fda861e9c6645986",
+      "hash": "db02ce1f12c40fb3",
       "score": {
-        "passed": 585,
+        "passed": 588,
         "total": 1062
       },
       "totals": {
-        "pass": 585,
-        "refused": 469,
-        "decompile_failed": 5,
-        "recompile_failed": 3
+        "pass": 588,
+        "refused": 474
       },
       "same_calls": {
-        "passed": 578,
-        "total": 585
+        "passed": 581,
+        "total": 588
       },
       "same_output": {
-        "passed": 585,
-        "total": 585
+        "passed": 588,
+        "total": 588
       },
-      "created": "2026-11-28T13:09:08Z",
-      "seconds": 249.1,
+      "created": "2026-11-30T20:25:56Z",
+      "seconds": 98.55,
       "web": false,
       "archived": false,
       "levels": {
@@ -1222,7 +1372,7 @@
         },
         "2": {
           "total": 177,
-          "passed": 170
+          "passed": 171
         },
         "4": {
           "total": 177,
@@ -1230,11 +1380,11 @@
         },
         "1": {
           "total": 177,
-          "passed": 176
+          "passed": 177
         },
         "3": {
           "total": 177,
-          "passed": 173
+          "passed": 174
         }
       }
     },
@@ -6218,6 +6368,87 @@
         }
       }
     },
+    "ad8a34b8fcbae89c": {
+      "name": "rosetta-5",
+      "tier": "hard-full",
+      "profiles": 6,
+      "sections": {
+        "cases": {
+          "count": 55,
+          "names": "76867aa80d586cd77fc48e01a63f451e2928840f5333d15e8ae5783e79fe964e"
+        },
+        "limits": {
+          "count": 6,
+          "names": "3a41096b094d9f8169f1f18168b0a5b286182030e45daaec7c5910f491537e79"
+        },
+        "libraries": {
+          "count": 16,
+          "names": "fe1f0b3cc2f9a924fd718e3d0f4d60482ee4f4c28de877a8726c6e357dee2e70"
+        },
+        "generated": {
+          "count": 1000,
+          "names": "a82ef3b3c005ee4c20abc4b24cc4e24560f61c697c11968b28d96500a7d55ca8"
+        },
+        "mutants": {
+          "count": 1000,
+          "names": "75f1b60ca7dde4c61d897de64bf319dcd0704e1ceb34d064b3ec68e67a28c579"
+        }
+      }
+    },
+    "db02ce1f12c40fb3": {
+      "name": "rosetta-5",
+      "tier": "hard-quick",
+      "profiles": 6,
+      "sections": {
+        "cases": {
+          "count": 55,
+          "names": "76867aa80d586cd77fc48e01a63f451e2928840f5333d15e8ae5783e79fe964e"
+        },
+        "limits": {
+          "count": 6,
+          "names": "3a41096b094d9f8169f1f18168b0a5b286182030e45daaec7c5910f491537e79"
+        },
+        "libraries": {
+          "count": 16,
+          "names": "fe1f0b3cc2f9a924fd718e3d0f4d60482ee4f4c28de877a8726c6e357dee2e70"
+        },
+        "generated": {
+          "count": 50,
+          "names": "505b401eaace217e0339b96fbed72880124037381d08513191f08752cd699a79"
+        },
+        "mutants": {
+          "count": 50,
+          "names": "746cc1710e97b7bdd2e8d373d4d68570873390c0d816ebc1c77b3a958c97997f"
+        }
+      }
+    },
+    "129598ee2db56d2e": {
+      "name": "rosetta-5",
+      "tier": "quick",
+      "profiles": 6,
+      "sections": {
+        "cases": {
+          "count": 55,
+          "names": "76867aa80d586cd77fc48e01a63f451e2928840f5333d15e8ae5783e79fe964e"
+        },
+        "limits": {
+          "count": 6,
+          "names": "3a41096b094d9f8169f1f18168b0a5b286182030e45daaec7c5910f491537e79"
+        },
+        "libraries": {
+          "count": 16,
+          "names": "fe1f0b3cc2f9a924fd718e3d0f4d60482ee4f4c28de877a8726c6e357dee2e70"
+        },
+        "generated": {
+          "count": 50,
+          "names": "505b401eaace217e0339b96fbed72880124037381d08513191f08752cd699a79"
+        },
+        "mutants": {
+          "count": 50,
+          "names": "746cc1710e97b7bdd2e8d373d4d68570873390c0d816ebc1c77b3a958c97997f"
+        }
+      }
+    },
     "392df08259c2d2e7": {
       "name": "rosetta-5",
       "tier": "hard-full",
@@ -6280,33 +6511,6 @@
         "cases": {
           "count": 55,
           "names": "76867aa80d586cd77fc48e01a63f451e2928840f5333d15e8ae5783e79fe964e"
-        },
-        "libraries": {
-          "count": 16,
-          "names": "fe1f0b3cc2f9a924fd718e3d0f4d60482ee4f4c28de877a8726c6e357dee2e70"
-        },
-        "generated": {
-          "count": 50,
-          "names": "505b401eaace217e0339b96fbed72880124037381d08513191f08752cd699a79"
-        },
-        "mutants": {
-          "count": 50,
-          "names": "746cc1710e97b7bdd2e8d373d4d68570873390c0d816ebc1c77b3a958c97997f"
-        }
-      }
-    },
-    "129598ee2db56d2e": {
-      "name": "rosetta-5",
-      "tier": "quick",
-      "profiles": 6,
-      "sections": {
-        "cases": {
-          "count": 55,
-          "names": "76867aa80d586cd77fc48e01a63f451e2928840f5333d15e8ae5783e79fe964e"
-        },
-        "limits": {
-          "count": 6,
-          "names": "3a41096b094d9f8169f1f18168b0a5b286182030e45daaec7c5910f491537e79"
         },
         "libraries": {
           "count": 16,

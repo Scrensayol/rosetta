@@ -183,12 +183,13 @@ runs the harder generated programs past the step budget.
 
 ## Results
 
-Suite rosetta-5, run 2026-11-28 and 29. Round trips passed (obfuscated is out of 615 or 616
-usable, the others out of 1,062 and 12,462):
+Suite rosetta-5, run 2026-11-28 and 29; AnnonyA and sunberry run 2026-12-01. Round trips passed
+(obfuscated is out of 615 or 616 usable, the others out of 1,062 and 12,462):
 
 | decompiler | quick | full | hard-quick | hard-full | obfuscated | wrong (full / hard-full / obfuscated) |
 | --- | --- | --- | --- | --- | --- | --- |
-| sunberry 0.5.7 | 1,052 | 12,444 | 585 | 6,919 | 103 | 0 / 23 / 0 |
+| AnnonyA 0.2.0 (8209bed) | 1,062 | 12,462 | 1,029 | 12,024 | - | 0 / 437 / - |
+| sunberry 0.5.7 (c2e089e) | 1,058 | 12,450 | 588 | 6,954 | 103 | 0 / 0 / 0 |
 | Composite rust | 1,047 | 12,417 | 806 | 9,462 | 438 | 32 / 53 / 0 |
 | Composite luau | 1,045 | 12,405 | 691 | 8,398 | 420 | 25 / 484 / 0 |
 | luacid | 1,050 | 12,290 | 364 | 4,622 | 216 | 164 / 2,300 / 14 |
@@ -201,13 +202,19 @@ usable, the others out of 1,062 and 12,462):
 "wrong" counts wrong output plus output that doesn't recompile: luarust's 88 on the obfuscated
 tier don't recompile, and most of luacid's hard-full ones don't either. The hard tiers got
 meaner in rosetta-5 (x4 lies in the debug info, x5 writes control flow no compiler writes, two
-profiles strip debug info to level 0), and only luarust still gets most of hard-full. Tovek gets
+profiles strip debug info to level 0), and only AnnonyA and luarust still get most of hard-full. Tovek gets
 the most of the obfuscated tier and is wrong nowhere on hard-full or obfuscated; sunberry fails
 most of the obfuscated tier but isn't wrong there either. The obfuscated tier's usable count is
 615 or 616 because one md5 variant runs close to the time limit: usable in five runs, not in four.
 Composite runs as two rows, one per backend (`?backend=luau` or `rust`), each result naming the
 Composite build it ran on; Composite redeployed during both obfuscated runs. Fission has no
-rosetta-5 run yet. Per-test verdicts, failures, readability and "same calls" for every run are
+rosetta-5 run yet, and AnnonyA hasn't run the obfuscated tier (sunberry's obfuscated score is
+0.5.7's).
+
+The hard-tier numbers of everyone but AnnonyA and sunberry ran before transform-5 (#4): x5 used
+to pick its rewrites in a different order on every run, so those runs didn't all see the same
+bytecode. Since transform-5, x5 gives the same bytecode every time; the other hard-tier rows
+get rerun on it, and until then the website marks them "old bytecode". Per-test verdicts, failures, readability and "same calls" for every run are
 on [the website](https://rosetta.wtf/), and rosetta-4's results are archived there.
 
 Rosetta started inside sunberry and shares its author, so be suspicious: everything needed to

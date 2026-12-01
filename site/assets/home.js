@@ -47,6 +47,10 @@ async function board() {
 	const el = document.getElementById("board");
 	const info = rows[0] ? index.suites[rows[0].hash] : null;
 	const old = suite !== suites[0];
+	// a hard-tier row whose fingerprint isn't the newest run's ran on an older rewrite of the
+	// bytecode (rosetta-5 before transform-5 drew its x5 rewrites in a different order every run)
+	const newest = rows.reduce((a, r) => (!a || r.created > a.created ? r : a), null)?.hash;
+	const stale = r => tier.startsWith("hard") && r.hash !== newest;
 	el.innerHTML = `
 		<div class="board-head"><h3>suite <span class="keep">${esc(suite)}</span>${old ? ' <small class="dim">archived</small>' : ""}</h3>
 			<div class="chips">${suites.length > 1 ? suites.map(s => `<button class="chip ${s === suite ? "on" : ""}" data-suite="${esc(s)}">${esc(s)}</button>`).join("") + '<span class="chip-gap"></span>' : ""}${tiers.map(t => `<button class="chip ${t === tier ? "on" : ""}" data-tier="${t}">${t}</button>`).join("")}</div></div>
@@ -62,7 +66,7 @@ async function board() {
 				while (rank > 0 && same(rows[rank - 1], r)) rank--;
 				return `<tr class="rise" style="--i:${i}" data-file="${esc(r.file.replace(/\.json$/, ""))}">
 					<td class="rank">${rank + 1}</td>
-					<td class="who"${r.options ? ` title="ran with: ${esc(r.options)}"` : ""}>${esc(r.decompiler)}<small class="keep">${esc(r.version || "")}</small></td>
+					<td class="who"${r.options ? ` title="ran with: ${esc(r.options)}"` : ""}>${esc(r.decompiler)}<small class="keep">${esc(r.version || "")}</small>${stale(r) ? ' <small class="dim" title="ran on an older rewrite of the bytecode: before transform-5, the x5 level came out different every run. a rerun is pending, so compare it with the other rows loosely">old bytecode</small>' : ""}</td>
 					<td class="meter"><div class="meter-row"><div class="track2"><i data-w="${pct(r.score)}%"></i></div><b>${fmtPct(pct(r.score))}</b></div></td>
 					<td class="num ${wrong ? "bad" : "dim"}">${wrong.toLocaleString()}</td>
 					<td class="num hide-sm ${refused ? "warn" : "dim"}">${refused.toLocaleString()}</td>
