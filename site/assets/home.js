@@ -24,64 +24,22 @@ document.getElementById("features").innerHTML = FEATURES.map(([ic, title, text],
 	`<div class="feature rise${i === 5 ? "" : ""}" style="--i:${i}"><h3>${icon(ic)}${title}</h3><p>${text}</p></div>`).join("");
 
 // ---- leaderboard ----
-// results from different suites ran different programs, so the board shows one suite at a time:
-// the newest by default, older ones (archived under results/<suite>/) a click away
-const suiteNumber = name => Number((name || "").match(/(\d+)$/)?.[1] || 0);
-let suite = null;
+// the newest suite only; older suites are on the archive page
 // ?tier=hard-quick opens the board on that tier
 // (plain "hard" from before the hard tier had two sizes opens hard-quick)
-let tier = ({ hard: "hard-quick" })[new URLSearchParams(location.search).get("tier")] || new URLSearchParams(location.search).get("tier") || "quick";
-const TIER_ORDER = ["quick", "full", "hard-quick", "hard-full", "obfuscated"];
+const tierParam = new URLSearchParams(location.search).get("tier");
+const boardState = { suite: null, tier: ({ hard: "hard-quick" })[tierParam] || tierParam || "quick" };
 async function board() {
 	const index = await officialResults();
-	const suiteOf = r => index.suites[r.hash]?.name || "?";
-	const suites = [...new Set(index.results.map(suiteOf))].sort((a, b) => suiteNumber(b) - suiteNumber(a) || a.localeCompare(b));
-	if (!suites.includes(suite)) suite = suites[0] || "rosetta";
-	const inSuite = index.results.filter(r => suiteOf(r) === suite);
-	const rank = t => (TIER_ORDER.includes(t) ? TIER_ORDER.indexOf(t) : TIER_ORDER.length);
-	const tiers = [...new Set(inSuite.map(r => r.tier))].sort((a, b) => rank(a) - rank(b) || a.localeCompare(b));
-	if (!tiers.includes(tier)) tier = tiers[0] || "quick";
-	const rows = inSuite
-		.filter(r => r.tier === tier)
-		.sort((a, b) => pct(b.score) - pct(a.score) || failures(a.totals) - failures(b.totals));
-	const el = document.getElementById("board");
-	const info = rows[0] ? index.suites[rows[0].hash] : null;
-	const old = suite !== suites[0];
-	// a hard-tier row whose fingerprint isn't the newest run's ran on an older rewrite of the
-	// bytecode (rosetta-5 before transform-5 drew its x5 rewrites in a different order every run)
-	const newest = rows.reduce((a, r) => (!a || r.created > a.created ? r : a), null)?.hash;
-	const stale = r => tier.startsWith("hard") && r.hash !== newest;
-	el.innerHTML = `
-		<div class="board-head"><h3>suite <span class="keep">${esc(suite)}</span>${old ? ' <small class="dim">archived</small>' : ""}</h3>
-			<div class="chips">${suites.length > 1 ? suites.map(s => `<button class="chip ${s === suite ? "on" : ""}" data-suite="${esc(s)}">${esc(s)}</button>`).join("") + '<span class="chip-gap"></span>' : ""}${tiers.map(t => `<button class="chip ${t === tier ? "on" : ""}" data-tier="${t}">${t}</button>`).join("")}</div></div>
-		${tier.startsWith("hard") ? topLevel(rows) : ""}
-		<table>
-			<thead><tr><th class="rank">#</th><th>decompiler</th><th class="meter">round trips passed</th>
-				<th class="num">wrong</th><th class="num hide-sm">refused</th>${rows.some(r => r.same_calls) ? '<th class="num hide-sm" title="of the passes, how many also changed the same things through the same calls (table.insert, setmetatable, coroutines...) in the same order">same calls</th>' : ""}<th class="num hide-sm">time</th></tr></thead>
-			<tbody>${rows.map((r, i) => {
-				const wrong = failures(r.totals), refused = r.totals.refused || 0;
-				// a tie shares its rank
-				const same = (a, b) => a && a.score.passed === b.score.passed && a.score.total === b.score.total && failures(a.totals) === failures(b.totals);
-				let rank = i;
-				while (rank > 0 && same(rows[rank - 1], r)) rank--;
-				return `<tr class="rise" style="--i:${i}" data-file="${esc(r.file.replace(/\.json$/, ""))}">
-					<td class="rank">${rank + 1}</td>
-					<td class="who"${r.options ? ` title="ran with: ${esc(r.options)}"` : ""}>${esc(r.decompiler)}<small class="keep">${esc(r.version || "")}</small>${stale(r) ? ' <small class="dim" title="ran on an older rewrite of the bytecode: before transform-5, the x5 level came out different every run. a rerun is pending, so compare it with the other rows loosely">old bytecode</small>' : ""}</td>
-					<td class="meter"><div class="meter-row"><div class="track2"><i data-w="${pct(r.score)}%"></i></div><b>${fmtPct(pct(r.score))}</b></div></td>
-					<td class="num ${wrong ? "bad" : "dim"}">${wrong.toLocaleString()}</td>
-					<td class="num hide-sm ${refused ? "warn" : "dim"}">${refused.toLocaleString()}</td>
-					${rows.some(r => r.same_calls) ? `<td class="num hide-sm dim">${r.same_calls?.total ? fmtPct(pct(r.same_calls)) : "-"}</td>` : ""}
-					<td class="num hide-sm dim">${r.web ? "web api" : `${Number(r.seconds).toFixed(1)}s`}</td></tr>`;
-			}).join("") || '<tr><td colspan="7" class="dim" style="padding:18px 14px">no official results yet.</td></tr>'}</tbody>
-		</table>
-		<div class="board-foot">${info ? `${Object.entries(info.sections).map(([k, v]) => `${v.count} ${k}`).join(" · ")} · each at ${info.profiles} profiles. ` : ""}${old ? "an older suite: its scores don't compare with the current one's. " : ""}${tier.startsWith("hard") ? "the hard tiers rewrite each program's bytecode before the decompiler sees it (same behavior, not the compiler's shapes): robustness, scored apart from quick and full. " : ""}${tier === "obfuscated" ? "the obfuscated tier runs each program through an open-source obfuscator (prometheus) first: the decompiled vm has to still work, nobody has to deobfuscate it. scored apart. " : ""}time is the wall clock for the whole run on one machine; web apis are rate-limited, so theirs measures the network.</div>`;
+	const { suiteOf, suites } = suitesOf(index);
+	const older = suites.length - 1;
+	const { rows, info } = renderBoard(document.getElementById("board"), index, boardState, {
+		suites: suites.slice(0, 1), suiteOf, onChange: board,
+		foot: st => (older > 0 ? ` <a href="archive?tier=${encodeURIComponent(st.tier)}">${older} older suite${older === 1 ? "" : "s"} in the archive</a>.` : ""),
+	});
 	document.querySelectorAll(".suite-name").forEach(s => (s.textContent = suites[0] || s.textContent));
-	el.querySelectorAll("[data-suite]").forEach(b => b.addEventListener("click", () => { suite = b.dataset.suite; board(); }));
-	el.querySelectorAll("[data-tier]").forEach(b => b.addEventListener("click", () => { tier = b.dataset.tier; board(); }));
-	el.querySelectorAll("tr[data-file]").forEach(tr => tr.addEventListener("click", () => (location.href = `result?r=${encodeURIComponent(tr.dataset.file)}`)));
-	animateIn(el);
 	heatmap(rows, info);
-	history(index, suiteOf);
+	history(index, suiteOf, boardState.tier);
 }
 board();
 
@@ -136,7 +94,7 @@ function drawHeat() {
 }
 
 // ---- over the suites ----
-function history(index, suiteOf) {
+function history(index, suiteOf, tier) {
 	const el = document.getElementById("hist");
 	// "hard" was hard-quick's name before the hard tier had two sizes
 	const tierOf = r => (r.tier === "hard" ? "hard-quick" : r.tier);
@@ -172,19 +130,6 @@ function history(index, suiteOf) {
 			}).join("")}</tr>`).join("")}</tbody>
 		</table></div>
 		<div class="board-foot">each suite added programs and grading the last one didn't have (see the readme), so read across a row as "how much of the bar it clears", not as one test run again.</div>`;
-}
-
-// the hard tier's top level (x3 in older suites, x5 from rosetta-5): cleared means every one of
-// its round trips passed
-function topLevel(rows) {
-	const top = String(Math.max(0, ...rows.flatMap(r => Object.keys(r.levels || {}).filter(k => /^\d+$/.test(k)).map(Number))));
-	const at = rows.filter(r => r.levels?.[top]?.total);
-	const cleared = at.filter(r => r.levels[top].passed === r.levels[top].total);
-	const best = at.slice().sort((a, b) => b.levels[top].passed - a.levels[top].passed)[0];
-	if (cleared.length) {
-		return `<div class="board-callout cleared">${icon("check")}<span><b>x${top} cleared</b> by ${cleared.map(r => esc(r.decompiler)).join(", ")}</span></div>`;
-	}
-	return `<div class="board-callout">${icon("warn")}<span><b>x${top}:</b> everyone just gets fucking killed here${best && best.levels[top].passed ? ` <small>best so far: ${esc(best.decompiler)}, ${best.levels[top].passed} / ${best.levels[top].total}</small>` : ""}</span></div>`;
 }
 
 // ---- the three kinds of result ----

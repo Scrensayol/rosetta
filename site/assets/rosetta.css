@@ -566,3 +566,4 @@ footer a:hover { color: var(--accent); }
 .hist td.num { min-width: 96px; font-variant-numeric: tabular-nums; }
 .hbar { height: 3px; background: rgba(255, 255, 255, 0.06); margin-bottom: 5px; }
 .hbar i { display: block; height: 100%; background: var(--accent); }
+.board-foot a { color: var(--accent); }
