@@ -249,9 +249,15 @@ function sidePanel(data, check, bytes, source) {
 		<div><div class="bar-label"><span>${esc(s.title)}</span><span>${s.score.passed} / ${s.score.total}</span></div>
 		<div class="track2"><i data-w="${pct(s.score)}%"></i></div></div>`).join("");
 	// the hard tier: how the rewritten bytecode went at each transform level
-	const obfuscated = data.profiles.some(p => /\+o\d/.test(p));
-	const LEVEL = obfuscated ? { 1: "weak: flattened, constant array", 2: "medium: vm, encrypted strings", 3: "strong: all of it" } : { 1: "registers, no-ops, junk", 2: "+ blocks, swaps", 3: "+ fake branches" };
-	const levelOf = data.profiles.map(p => Number(/\+[xo](\d)/.exec(p)?.[1] || 0));
+	// (the nightmare tier has both: it's shown by transform level)
+	const broken = data.profiles.some(p => /\+b\d/.test(p));
+	const obfuscated = !broken && data.profiles.some(p => /\+o\d/.test(p)) && !data.profiles.some(p => /\+x\d/.test(p));
+	const LEVEL = broken
+		? { 1: "cut short", 2: "bits flipped", 3: "bad opcodes", 4: "operands out of range", 5: "jumps out of range", 6: "tables pointing nowhere" }
+		: obfuscated
+			? { 1: "weak: flattened, constant array", 2: "medium: vm, encrypted strings", 3: "strong: all of it", 4: "hercules" }
+			: { 1: "registers, no-ops, junk", 2: "+ blocks, swaps", 3: "+ fake branches", 4: "+ lying debug info", 5: "+ copied blocks, shared exits", 6: "+ loops with two ways in", 7: "+ values on one path only" };
+	const levelOf = data.profiles.map(p => Number((broken ? /\+b(\d)/ : obfuscated ? /\+o(\d)/ : /\+x(\d)/).exec(p)?.[1] || 0));
 	let levelCard = "";
 	if (levelOf.some(l => l)) {
 		const by = {};
@@ -262,10 +268,10 @@ function sidePanel(data, check, bytes, source) {
 			by[l].total++;
 			if (v === "p") by[l].passed++;
 		});
-		levelCard = `<div class="card"><h4>by ${obfuscated ? "obfuscation" : "transform"} level</h4><div class="bars">${Object.keys(by).sort().map(l => `
-			<div><div class="bar-label"><span>x${l} · ${esc(LEVEL[l] || "")}</span><span>${by[l].passed} / ${by[l].total}</span></div>
+		levelCard = `<div class="card"><h4>by ${broken ? "way it was broken" : obfuscated ? "obfuscation level" : "transform level"}</h4><div class="bars">${Object.keys(by).sort().map(l => `
+			<div><div class="bar-label"><span>${broken ? "b" : obfuscated ? "o" : "x"}${l} · ${esc(LEVEL[l] || "")}</span><span>${by[l].passed} / ${by[l].total}</span></div>
 			<div class="track2"><i data-w="${pct(by[l])}%"></i></div></div>`).join("")}</div>
-			<p class="note">${obfuscated ? "each program was obfuscated as source at these levels before compiling: see the readme's obfuscated tier." : "the bytecode each decompiler got was rewritten to do exactly the same thing at these levels: see the readme's hard tier."}</p></div>`;
+			<p class="note">${broken ? "the bytecode was broken on purpose in these ways: passing means the decompiler ended on its own, refusing or not, without crashing or hanging. see the readme's malformed tier." : obfuscated ? "each program was obfuscated as source at these levels before compiling: see the readme's obfuscated tier." : "the bytecode each decompiler got was rewritten to do exactly the same thing at these levels: see the readme's hard tier."}</p></div>`;
 	}
 	// the decompiler's own page; an official result says which run to mark in its history
 	const dcHref = `decompiler?name=${encodeURIComponent(data.decompiler.name)}${params.get("r") ? `&from=${encodeURIComponent(params.get("r"))}` : ""}`;

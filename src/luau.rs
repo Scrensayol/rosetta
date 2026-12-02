@@ -48,6 +48,10 @@ pub struct Extra {
     // not a compiler option: the bytecode is broken on purpose at this kind before the decompiler
     // sees it (see malformed.rs), and only whether the decompiler ends on its own is graded
     pub broken: u8,
+    // not a compiler option: on a pass, the recompiled output's type information has to match
+    // the original's, function by function: parameter and upvalue types (used with type_info, so
+    // every function has some)
+    pub typed: u8,
 }
 
 pub const MUTABLE_GLOBALS: [&str; 8] = ["math", "string", "table", "bit32", "buffer", "utf8", "os", "coroutine"];
@@ -76,6 +80,7 @@ impl Extra {
                 "o" => extra.obfuscate = value.parse().ok().filter(|v| (1..=crate::obfuscate::LEVELS).contains(v))?,
                 "e" => extra.env = value.parse().ok().filter(|v| (1..=ENV_LEVELS).contains(v))?,
                 "l" => extra.lines = value.parse().ok().filter(|v| *v == 1)?,
+                "y" => extra.typed = value.parse().ok().filter(|v| *v == 1)?,
                 "b" => extra.broken = value.parse().ok().filter(|v| (1..=crate::malformed::KINDS).contains(v))?,
                 _ => return None,
             }
@@ -87,7 +92,7 @@ impl Extra {
 
 impl fmt::Display for Extra {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
-        for (flag, value) in [("c", self.coverage as u32), ("t", self.type_info as u32), ("m", self.mutable as u32), ("d", self.disabled as u32), ("x", self.transform as u32), ("o", self.obfuscate as u32), ("e", self.env as u32), ("l", self.lines as u32), ("b", self.broken as u32)] {
+        for (flag, value) in [("c", self.coverage as u32), ("t", self.type_info as u32), ("m", self.mutable as u32), ("d", self.disabled as u32), ("x", self.transform as u32), ("o", self.obfuscate as u32), ("e", self.env as u32), ("l", self.lines as u32), ("b", self.broken as u32), ("y", self.typed as u32)] {
             if value != 0 {
                 write!(f, "+{flag}{value}")?;
             }
@@ -98,12 +103,12 @@ impl fmt::Display for Extra {
 
 impl Profile {
     pub const ALL: [Profile; 6] = [
-        Profile { opt: 0, debug: 1, extra: Extra { coverage: 0, type_info: 0, mutable: 0, disabled: 0, transform: 0, obfuscate: 0, env: 0, lines: 0, broken: 0 } },
-        Profile { opt: 1, debug: 1, extra: Extra { coverage: 0, type_info: 0, mutable: 0, disabled: 0, transform: 0, obfuscate: 0, env: 0, lines: 0, broken: 0 } },
-        Profile { opt: 2, debug: 1, extra: Extra { coverage: 0, type_info: 0, mutable: 0, disabled: 0, transform: 0, obfuscate: 0, env: 0, lines: 0, broken: 0 } },
-        Profile { opt: 0, debug: 2, extra: Extra { coverage: 0, type_info: 0, mutable: 0, disabled: 0, transform: 0, obfuscate: 0, env: 0, lines: 0, broken: 0 } },
-        Profile { opt: 1, debug: 2, extra: Extra { coverage: 0, type_info: 0, mutable: 0, disabled: 0, transform: 0, obfuscate: 0, env: 0, lines: 0, broken: 0 } },
-        Profile { opt: 2, debug: 2, extra: Extra { coverage: 0, type_info: 0, mutable: 0, disabled: 0, transform: 0, obfuscate: 0, env: 0, lines: 0, broken: 0 } },
+        Profile { opt: 0, debug: 1, extra: Extra { coverage: 0, type_info: 0, mutable: 0, disabled: 0, transform: 0, obfuscate: 0, env: 0, lines: 0, broken: 0, typed: 0 } },
+        Profile { opt: 1, debug: 1, extra: Extra { coverage: 0, type_info: 0, mutable: 0, disabled: 0, transform: 0, obfuscate: 0, env: 0, lines: 0, broken: 0, typed: 0 } },
+        Profile { opt: 2, debug: 1, extra: Extra { coverage: 0, type_info: 0, mutable: 0, disabled: 0, transform: 0, obfuscate: 0, env: 0, lines: 0, broken: 0, typed: 0 } },
+        Profile { opt: 0, debug: 2, extra: Extra { coverage: 0, type_info: 0, mutable: 0, disabled: 0, transform: 0, obfuscate: 0, env: 0, lines: 0, broken: 0, typed: 0 } },
+        Profile { opt: 1, debug: 2, extra: Extra { coverage: 0, type_info: 0, mutable: 0, disabled: 0, transform: 0, obfuscate: 0, env: 0, lines: 0, broken: 0, typed: 0 } },
+        Profile { opt: 2, debug: 2, extra: Extra { coverage: 0, type_info: 0, mutable: 0, disabled: 0, transform: 0, obfuscate: 0, env: 0, lines: 0, broken: 0, typed: 0 } },
     ];
 
     pub fn new(opt: u8, debug: u8) -> Profile {

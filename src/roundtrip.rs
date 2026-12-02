@@ -138,7 +138,14 @@ pub fn check_with(source: &str, library: Option<&Library>, profile: Profile, dec
         }
     };
     let got = luau::run_env(&recompiled, library, profile.extra);
-    let (kind, detail) = if got == want { (Kind::Pass, String::new()) } else { (Kind::Mismatch, first_difference(&want, &got)) };
+    let (mut kind, mut detail) = if got == want { (Kind::Pass, String::new()) } else { (Kind::Mismatch, first_difference(&want, &got)) };
+    // the typed tier: a pass has to bring the types back too
+    if kind == Kind::Pass
+        && profile.extra.typed > 0
+        && let Some(why) = type_difference(&bytecode, &recompiled)
+    {
+        (kind, detail) = (Kind::Mismatch, why);
+    }
     let quality = (kind == Kind::Pass).then(|| quality::measure(source, &output, profile.debug >= 2, cpu));
     // calls that differ from run to run of the original itself (an order that comes from where
     // tables sit in memory) say nothing about the decompiler: those passes are left out of it
@@ -170,6 +177,55 @@ pub fn check_with(source: &str, library: Option<&Library>, profile: Profile, dec
         _ => None,
     };
     Verdict { kind, detail, output: Some(output), want: Some(want), got: Some(got), quality, calls, stable }
+}
+
+// Each function's type information, in chunk order: (parameter types, upvalue types), as the
+// bytecode encodes them (Luau's LuauBytecodeType: 15 is any, 128 marks an optional)
+pub fn signatures(bytecode: &[u8]) -> Option<Vec<(Vec<u8>, Vec<u8>)>> {
+    let chunk = crate::chunk::Chunk::parse(bytecode).ok()?;
+    Some(chunk.protos.iter().map(|p| p.types.as_ref().map_or((Vec::new(), Vec::new()), |t| (t.function.get(2..).unwrap_or_default().to_vec(), t.upvalues.clone()))).collect())
+}
+
+// whether a program has any type that isn't any, once compiled with type information for every
+// function: the typed tier keeps only those
+pub fn has_types(bytecode: &[u8]) -> bool {
+    signatures(bytecode).is_some_and(|s| s.iter().any(|(params, upvalues)| params.iter().chain(upvalues).any(|t| t & 0x7f != 15)))
+}
+
+const TYPE_NAMES: [&str; 10] = ["nil", "boolean", "number", "string", "table", "function", "thread", "userdata", "vector", "buffer"];
+
+fn type_text(types: &[u8]) -> String {
+    types
+        .iter()
+        .map(|t| {
+            let base = match t & 0x7f {
+                15 => "any".to_string(),
+                b if (b as usize) < TYPE_NAMES.len() => TYPE_NAMES[b as usize].to_string(),
+                b if b >= 64 => format!("userdata#{}", b - 64),
+                b => format!("#{b}"),
+            };
+            if t & 0x80 != 0 { format!("{base}?") } else { base }
+        })
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
+fn type_difference(original: &[u8], recompiled: &[u8]) -> Option<String> {
+    let (Some(want), Some(got)) = (signatures(original), signatures(recompiled)) else {
+        return Some("types: the recompiled chunk can't be read".into());
+    };
+    if want.len() != got.len() {
+        return Some(format!("types: {} functions, want {}", got.len(), want.len()));
+    }
+    for (i, (w, g)) in want.iter().zip(&got).enumerate() {
+        if w.0 != g.0 {
+            return Some(format!("types: function {i} takes ({}), want ({})", type_text(&g.0), type_text(&w.0)));
+        }
+        if w.1 != g.1 {
+            return Some(format!("types: function {i}'s upvalues are ({}), want ({})", type_text(&g.1), type_text(&w.1)));
+        }
+    }
+    None
 }
 
 fn first_text_difference(first: &str, second: &str) -> String {
