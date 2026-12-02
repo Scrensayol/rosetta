@@ -37,6 +37,10 @@ pub struct Extra {
     // not a compiler option either: the source is obfuscated at this level before compiling (see
     // obfuscate.rs)
     pub obfuscate: u8,
+    // not a compiler option: the program runs in an environment that logs every global it reads
+    // or writes (1), and every field of a standard library table it reads or writes too (2). The
+    // log goes in with what it printed, in order, so it has to match (see ENV_PROXY)
+    pub env: u8,
 }
 
 pub const MUTABLE_GLOBALS: [&str; 8] = ["math", "string", "table", "bit32", "buffer", "utf8", "os", "coroutine"];
@@ -63,6 +67,7 @@ impl Extra {
                 "d" => extra.disabled = value.parse().ok()?,
                 "x" => extra.transform = value.parse().ok().filter(|v| (1..=crate::transform::LEVELS).contains(v))?,
                 "o" => extra.obfuscate = value.parse().ok().filter(|v| (1..=crate::obfuscate::LEVELS).contains(v))?,
+                "e" => extra.env = value.parse().ok().filter(|v| (1..=ENV_LEVELS).contains(v))?,
                 _ => return None,
             }
             text = &rest[end..];
@@ -73,7 +78,7 @@ impl Extra {
 
 impl fmt::Display for Extra {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
-        for (flag, value) in [("c", self.coverage as u32), ("t", self.type_info as u32), ("m", self.mutable as u32), ("d", self.disabled as u32), ("x", self.transform as u32), ("o", self.obfuscate as u32)] {
+        for (flag, value) in [("c", self.coverage as u32), ("t", self.type_info as u32), ("m", self.mutable as u32), ("d", self.disabled as u32), ("x", self.transform as u32), ("o", self.obfuscate as u32), ("e", self.env as u32)] {
             if value != 0 {
                 write!(f, "+{flag}{value}")?;
             }
@@ -84,12 +89,12 @@ impl fmt::Display for Extra {
 
 impl Profile {
     pub const ALL: [Profile; 6] = [
-        Profile { opt: 0, debug: 1, extra: Extra { coverage: 0, type_info: 0, mutable: 0, disabled: 0, transform: 0, obfuscate: 0 } },
-        Profile { opt: 1, debug: 1, extra: Extra { coverage: 0, type_info: 0, mutable: 0, disabled: 0, transform: 0, obfuscate: 0 } },
-        Profile { opt: 2, debug: 1, extra: Extra { coverage: 0, type_info: 0, mutable: 0, disabled: 0, transform: 0, obfuscate: 0 } },
-        Profile { opt: 0, debug: 2, extra: Extra { coverage: 0, type_info: 0, mutable: 0, disabled: 0, transform: 0, obfuscate: 0 } },
-        Profile { opt: 1, debug: 2, extra: Extra { coverage: 0, type_info: 0, mutable: 0, disabled: 0, transform: 0, obfuscate: 0 } },
-        Profile { opt: 2, debug: 2, extra: Extra { coverage: 0, type_info: 0, mutable: 0, disabled: 0, transform: 0, obfuscate: 0 } },
+        Profile { opt: 0, debug: 1, extra: Extra { coverage: 0, type_info: 0, mutable: 0, disabled: 0, transform: 0, obfuscate: 0, env: 0 } },
+        Profile { opt: 1, debug: 1, extra: Extra { coverage: 0, type_info: 0, mutable: 0, disabled: 0, transform: 0, obfuscate: 0, env: 0 } },
+        Profile { opt: 2, debug: 1, extra: Extra { coverage: 0, type_info: 0, mutable: 0, disabled: 0, transform: 0, obfuscate: 0, env: 0 } },
+        Profile { opt: 0, debug: 2, extra: Extra { coverage: 0, type_info: 0, mutable: 0, disabled: 0, transform: 0, obfuscate: 0, env: 0 } },
+        Profile { opt: 1, debug: 2, extra: Extra { coverage: 0, type_info: 0, mutable: 0, disabled: 0, transform: 0, obfuscate: 0, env: 0 } },
+        Profile { opt: 2, debug: 2, extra: Extra { coverage: 0, type_info: 0, mutable: 0, disabled: 0, transform: 0, obfuscate: 0, env: 0 } },
     ];
 
     pub fn new(opt: u8, debug: u8) -> Profile {
@@ -111,6 +116,28 @@ impl fmt::Display for Profile {
     }
 }
 
+// Every function the compiler knows as a builtin (Compiler/src/Builtins.cpp). The observed
+// environment (+e) compiles with all of them turned off: at -O2 the compiler folds a builtin call
+// whose arguments it can work out, which takes the global read away, and whether it can work them
+// out depends on how the source is written (a temporary the decompiler turned into a local is a
+// constant the compiler can see through). That's the compiler assuming nobody watches the
+// environment, which this tier does, so a decompiler isn't scored on what the compiler folded
+const ALL_BUILTINS: &[&str] = &[
+    "assert", "type", "typeof", "rawset", "rawget", "rawequal", "rawlen", "unpack", "select", "getmetatable", "setmetatable", "tonumber",
+    "tostring", "math.abs", "math.acos", "math.asin", "math.atan2", "math.atan", "math.ceil", "math.cosh", "math.cos", "math.deg",
+    "math.exp", "math.floor", "math.fmod", "math.frexp", "math.ldexp", "math.log10", "math.log", "math.max", "math.min", "math.modf",
+    "math.pow", "math.rad", "math.sinh", "math.sin", "math.sqrt", "math.tanh", "math.tan", "math.clamp", "math.sign", "math.round",
+    "math.lerp", "math.isnan", "math.isinf", "math.isfinite", "bit32.arshift", "bit32.band", "bit32.bnot", "bit32.bor", "bit32.bxor",
+    "bit32.btest", "bit32.extract", "bit32.lrotate", "bit32.lshift", "bit32.replace", "bit32.rrotate", "bit32.rshift", "bit32.countlz",
+    "bit32.countrz", "bit32.byteswap", "string.byte", "string.char", "string.len", "string.sub", "table.insert", "table.unpack",
+    "table.create", "table.clear", "buffer.readi8", "buffer.readu8", "buffer.writei8", "buffer.writeu8", "buffer.readi16",
+    "buffer.readu16", "buffer.writei16", "buffer.writeu16", "buffer.readi32", "buffer.readu32", "buffer.writei32", "buffer.writeu32",
+    "buffer.readf32", "buffer.writef32", "buffer.readf64", "buffer.writef64", "buffer.readvectorf32x2", "buffer.readvectorf32x3",
+    "buffer.readvectorf32x4", "buffer.writevectorf32x2", "buffer.writevectorf32x3", "buffer.writevectorf32x4", "vector.create",
+    "vector.magnitude", "vector.normalize", "vector.cross", "vector.dot", "vector.floor", "vector.ceil", "vector.abs", "vector.sign",
+    "vector.clamp", "vector.min", "vector.max", "vector.lerp", "Vector3.new",
+];
+
 pub fn compile(source: &str, profile: Profile) -> Result<Vec<u8>, String> {
     let pick = |names: &[&'static str], mask: u32| names.iter().enumerate().filter(|(i, _)| mask >> i & 1 == 1).map(|(_, n)| *n).collect::<Vec<_>>();
     // Vector3.new is the vector constructor, as Roblox compiles it: constant vectors fold
@@ -126,6 +153,9 @@ pub fn compile(source: &str, profile: Profile) -> Result<Vec<u8>, String> {
             .set_type_info_level(extra.type_info)
             .set_mutable_globals(pick(&MUTABLE_GLOBALS, extra.mutable as u32))
             .set_disabled_builtins(pick(&DISABLED_BUILTINS, extra.disabled as u32));
+        if extra.env > 0 {
+            compiler = compiler.set_disabled_builtins(ALL_BUILTINS.iter().copied());
+        }
     }
     let bytecode = compiler.compile(source).map_err(|e| e.to_string())?;
     // luau_compile reports a syntax error as a chunk whose first byte is 0
@@ -249,6 +279,66 @@ for lib, names in traced do
 end
 "#;
 
+pub const ENV_LEVELS: u8 = 2;
+
+// The observed environment (+e): the program's function environment becomes an empty table whose
+// metamethods log every global read ("get x") and write ("set x = v") before passing it through to
+// the real globals. At level 2 the standard library tables come back as proxies that log their
+// fields the same way ("get math.floor"). Nothing in Luau makes reading a global free of effects:
+// any environment can have metamethods, so a faithful decompile reads the same globals, as often,
+// in the same order. A non-safe environment also turns off GETIMPORT's cached value, so an import
+// reaches __index every time it runs, exactly like the GETGLOBAL/GETTABLEKS it stands for.
+const ENV_PROXY: &str = r#"
+local main, level, log = ...
+local real = getfenv(0)
+local tostring, type, typeof, format, next, rawlen, setfenv, setmetatable = tostring, type, typeof, string.format, next, rawlen, setfenv, setmetatable
+local function show(v)
+	if type(v) == "string" then return format("%q", v) end
+	if type(v) == "function" or type(v) == "table" or type(v) == "userdata" or type(v) == "thread" then return typeof(v) end
+	return tostring(v)
+end
+local function key(k)
+	return if type(k) == "string" then k else "[" .. show(k) .. "]"
+end
+local LIBS = { "math", "string", "table", "bit32", "buffer", "utf8", "os", "coroutine", "debug", "task", "vector" }
+local proxies = {}
+if level >= 2 then
+	for _, name in LIBS do
+		local t = real[name]
+		if type(t) == "table" then
+			proxies[t] = setmetatable({}, {
+				__index = function(_, k)
+					log("[env] get " .. name .. "." .. key(k))
+					return t[k]
+				end,
+				__newindex = function(_, k, v)
+					log("[env] set " .. name .. "." .. key(k) .. " = " .. show(v))
+					t[k] = v
+				end,
+				__iter = function() return next, t end,
+				__len = function() return rawlen(t) end,
+				__metatable = "the observed environment",
+			})
+		end
+	end
+end
+local env = setmetatable({}, {
+	__index = function(_, k)
+		log("[env] get " .. key(k))
+		local v = real[k]
+		return proxies[v] or v
+	end,
+	__newindex = function(_, k, v)
+		log("[env] set " .. key(k) .. " = " .. show(v))
+		real[k] = v
+	end,
+	__iter = function() return next, real end,
+	__metatable = "the observed environment",
+})
+setfenv(main, env)
+return main
+"#;
+
 pub const STEP_BUDGET: u64 = 2_000_000;
 // real libraries doing real work (LibDeflate compressing a few kilobytes at every level) need
 // more, and their specs are fixed, so nothing generated can wander into the extra room
@@ -288,6 +378,11 @@ pub fn run(bytecode: &[u8]) -> Observation {
 }
 
 pub fn run_with(bytecode: &[u8], library: Option<&Library>) -> Observation {
+    run_env(bytecode, library, 0)
+}
+
+// run_with in the observed environment at this level (0: the plain one)
+pub fn run_env(bytecode: &[u8], library: Option<&Library>, env: u8) -> Observation {
     let lua = Lua::new();
     let _ = lua.set_memory_limit(64 << 20);
 
@@ -381,7 +476,17 @@ pub fn run_with(bytecode: &[u8], library: Option<&Library>) -> Observation {
     };
     let result = match library {
         None => (|| {
-            let main = lua.load(bytecode).set_mode(ChunkMode::Binary).set_name("=prog").into_function()?;
+            let mut main = lua.load(bytecode).set_mode(ChunkMode::Binary).set_name("=prog").into_function()?;
+            if env > 0 {
+                static ENV_CODE: std::sync::OnceLock<Vec<u8>> = std::sync::OnceLock::new();
+                let code = ENV_CODE.get_or_init(|| compile(ENV_PROXY, Profile::new(1, 1)).expect("the observed environment compiles"));
+                let log = log.clone();
+                let push = lua.create_function(move |_, line: String| {
+                    log.borrow_mut().push(line);
+                    Ok(())
+                })?;
+                main = lua.load(&code[..]).set_mode(ChunkMode::Binary).set_name("=env").call::<mlua::Function>((main, env, push))?;
+            }
             returned = finish(run.call::<MultiValue>(main)?)?;
             Ok(())
         })(),

@@ -79,13 +79,13 @@ pub fn check_with(source: &str, library: Option<&Library>, profile: Profile, dec
         Ok(b) => b,
         Err(e) => return Verdict::new(Kind::Unusable, format!("input doesn't compile: {e}")),
     };
-    let want = luau::run_with(&bytecode, library);
+    let want = luau::run_env(&bytecode, library, profile.extra.env);
     if want.ending == Ending::TimedOut {
         return Verdict::new(Kind::Unusable, "input exhausts the step budget");
     }
     if let Some(original) = original {
         let reference = match luau::compile(original, profile) {
-            Ok(b) => luau::run_with(&b, library),
+            Ok(b) => luau::run_env(&b, library, profile.extra.env),
             Err(e) => return Verdict::new(Kind::Unusable, format!("input doesn't compile: {e}")),
         };
         if reference != want {
@@ -102,7 +102,7 @@ pub fn check_with(source: &str, library: Option<&Library>, profile: Profile, dec
         0 => bytecode,
         level => match transform::apply(&bytecode, level) {
             Ok(t) => {
-                let seen = luau::run_with(&t, library);
+                let seen = luau::run_env(&t, library, profile.extra.env);
                 if seen != want {
                     return Verdict::new(Kind::Unusable, format!("the transform changed what the program does: {}", first_difference(&want, &seen)));
                 }
@@ -126,7 +126,7 @@ pub fn check_with(source: &str, library: Option<&Library>, profile: Profile, dec
             return Verdict { output: Some(output), want: Some(want), ..Verdict::new(Kind::RecompileFailed, e) };
         }
     };
-    let got = luau::run_with(&recompiled, library);
+    let got = luau::run_env(&recompiled, library, profile.extra.env);
     let (kind, detail) = if got == want { (Kind::Pass, String::new()) } else { (Kind::Mismatch, first_difference(&want, &got)) };
     let quality = (kind == Kind::Pass).then(|| quality::measure(source, &output, profile.debug >= 2, cpu));
     // calls that differ from run to run of the original itself (an order that comes from where
@@ -134,7 +134,7 @@ pub fn check_with(source: &str, library: Option<&Library>, profile: Profile, dec
     let calls = (kind == Kind::Pass)
         .then(|| match want.calls.first_difference(&got.calls) {
             None => Some(Ok(())),
-            Some(why) => (luau::run_with(&bytecode, library).calls == want.calls).then_some(Err(why)),
+            Some(why) => (luau::run_env(&bytecode, library, profile.extra.env).calls == want.calls).then_some(Err(why)),
         })
         .flatten();
     let stable = match (kind, twice) {
@@ -142,7 +142,7 @@ pub fn check_with(source: &str, library: Option<&Library>, profile: Profile, dec
             Ok(again) if again == output => Some(Ok(())),
             Ok(again) => match luau::compile(&again, profile) {
                 Ok(b) => {
-                    let got_again = luau::run_with(&b, library);
+                    let got_again = luau::run_env(&b, library, profile.extra.env);
                     if got_again != want {
                         let detail = format!("decompiled again, other output, and wrong: {}", first_difference(&want, &got_again));
                         return Verdict { output: Some(again), want: Some(want), got: Some(got_again), ..Verdict::new(Kind::Mismatch, detail) };
