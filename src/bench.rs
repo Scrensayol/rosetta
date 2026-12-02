@@ -18,7 +18,7 @@ use serde::Serialize;
 use crate::{
     decompiler::{Decompiler, External},
     gallery,
-    generator,
+    generator::{self, Grammar},
     luau::{Extra, Library, Profile},
     mutate,
     quality::Summary,
@@ -311,6 +311,25 @@ fn about(source: &str) -> Option<String> {
     (!text.is_empty()).then_some(text)
 }
 
+// The gauntlet: generated programs, from far past the bench's own seeds, that a strong
+// decompiler got wrong (wrong output, not a refusal) when they were searched for (2026-12-03,
+// generator typed-v3: 4000 programs at every profile against sunberry and Tovek, then 2000 at
+// O2g1 and O1g2 against Composite, luarust, luacid and AnnonyA). Who got each wrong is in the
+// comment. A generator change makes these other programs: search again then
+const GAUNTLET: [(Grammar, u64); 11] = [
+    (Grammar::Full, 20281),  // tovek
+    (Grammar::Full, 21830),  // tovek
+    (Grammar::Nasty, 22362), // sunberry
+    (Grammar::Nasty, 22366), // sunberry
+    (Grammar::Nasty, 22744), // sunberry
+    (Grammar::Nasty, 22817), // tovek
+    (Grammar::Nasty, 23248), // sunberry
+    (Grammar::Nasty, 23359), // tovek
+    (Grammar::Nasty, 23851), // tovek
+    (Grammar::Nasty, 23854), // tovek
+    (Grammar::Full, 24713),  // luarust
+];
+
 fn sections(tier: Tier) -> Vec<Section> {
     let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("cases");
     let mut files = Vec::new();
@@ -382,6 +401,17 @@ fn sections(tier: Tier) -> Vec<Section> {
         })
         .collect::<Vec<_>>();
 
+    let gauntlet = GAUNTLET
+        .iter()
+        .map(|&(grammar, seed)| Program {
+            name: if grammar == Grammar::Nasty { format!("nasty{seed}") } else { format!("seed{seed}") },
+            about: None,
+            source: generator::generate(seed, grammar).render(),
+            extra: Extra::default(),
+            library: None,
+        })
+        .collect::<Vec<_>>();
+
     let generated = hardest(generated, tier.size());
     let mutants = hardest(mutants, tier.size());
     let picked = if tier.size() == FULL { String::new() } else { format!(", the {} with the most bytecode features", tier.size()) };
@@ -418,6 +448,12 @@ fn sections(tier: Tier) -> Vec<Section> {
             title: "generated programs",
             about: format!("fuzz --seeds {}..{}{picked} (generator {})", seeds.start, seeds.end, generator::GENERATOR_VERSION),
             programs: generated,
+        },
+        Section {
+            id: "gauntlet",
+            title: "the gauntlet",
+            about: format!("{} generated programs a strong decompiler got wrong when they were searched for: see GAUNTLET in bench.rs", gauntlet.len()),
+            programs: gauntlet,
         },
         Section {
             id: "mutants",
