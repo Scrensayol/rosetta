@@ -207,6 +207,12 @@ fn check_main(
         (kind, detail) = (Kind::Mismatch, why);
     }
     let quality = (kind == Kind::Pass).then(|| quality::measure(source, &output, profile.debug >= 2, cpu));
+    // the readability tier: a pass has to read like the original too
+    if profile.extra.readable > 0
+        && let Some(Err(why)) = quality.as_ref().map(quality::readable)
+    {
+        (kind, detail) = (Kind::Mismatch, why);
+    }
     // calls that differ from run to run of the original itself (an order that comes from where
     // tables sit in memory) say nothing about the decompiler: those passes are left out of it
     let calls = (kind == Kind::Pass)

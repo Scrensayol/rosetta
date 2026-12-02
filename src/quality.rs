@@ -59,6 +59,36 @@ pub fn measure(original: &str, output: &str, debug_names: bool, cpu: Duration) -
     }
 }
 
+// The readability tier's bar, which a pass there has to clear as well: output no more than half
+// again the original's size, no endless loops the original didn't have, nesting no more than two
+// deeper, at least half the original's token shape in order, and at debug level 2 (where the
+// bytecode has them) nine in ten of the original's local names back. None is about style the
+// original didn't choose: each is something a reader has to undo by hand
+// Bump when the bar moves: the readability tier's fingerprint includes it
+pub const READABLE_VERSION: &str = "readable-1: 1.5x tokens, endless, depth+2, 50% shape, 90% names";
+
+pub fn readable(q: &Quality) -> Result<(), String> {
+    let (out, orig) = q.tokens;
+    if out * 2 > orig * 3 {
+        return Err(format!("readability: {out} tokens, the original has {orig}"));
+    }
+    if q.endless.0 > q.endless.1 {
+        return Err(format!("readability: {} endless loops, the original has {}", q.endless.0, q.endless.1));
+    }
+    if q.depth.0 > q.depth.1 + 2 {
+        return Err(format!("readability: nested {} deep, the original {}", q.depth.0, q.depth.1));
+    }
+    if q.similarity < 0.5 {
+        return Err(format!("readability: {:.0}% of the original's shape", q.similarity * 100.0));
+    }
+    if let Some((have, want)) = q.names
+        && have * 10 < want * 9
+    {
+        return Err(format!("readability: {have} of the original's {want} local names"));
+    }
+    Ok(())
+}
+
 // One decompiler over a set of round trips. Ratios are output over original, averaged
 // geometrically so a big program doesn't drown the small ones
 #[derive(Serialize, Clone, Debug)]
