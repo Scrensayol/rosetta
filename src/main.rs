@@ -2,6 +2,7 @@ mod bench;
 mod bytecode;
 mod chunk;
 mod decompiler;
+mod fidelity;
 mod gallery;
 mod generator;
 mod lex;
@@ -188,6 +189,23 @@ enum Command {
         level: u8,
         #[arg(long, value_enum, default_value = "full")]
         grammar: Grammar,
+    },
+    /// Recompile fidelity on real scripts (Roblox-encoded bytecode, as an executor dumps it):
+    /// decompiled, recompiled, and the recompiled chunk's shape set beside the original's. A score
+    /// only: nothing runs
+    Fidelity {
+        /// name=command, as for check
+        #[arg(long = "decompiler")]
+        decompilers: Vec<String>,
+        /// The profile to recompile at: Roblox compiles at -O2 (its dumps recompiled at O2 match
+        /// in function count and opcodes far better than at O1, where nothing is inlined)
+        #[arg(long, default_value = "O2g1")]
+        profile: String,
+        /// Take this many files, spread evenly over the sorted list
+        #[arg(long)]
+        sample: Option<usize>,
+        /// .luauc files, or directories of them
+        paths: Vec<PathBuf>,
     },
     /// Print the program a seed generates
     Gen {
@@ -450,6 +468,35 @@ fn main() -> ExitCode {
             }
             println!("{} problem runs", problems.len());
             if problems.is_empty() { ExitCode::SUCCESS } else { ExitCode::FAILURE }
+        }
+        Command::Fidelity { decompilers: specs, profile, sample, paths } => {
+            let Some(profile) = Profile::parse(&profile) else {
+                eprintln!("profiles look like O1g1");
+                return ExitCode::from(2);
+            };
+            let mut files = Vec::new();
+            for path in paths {
+                match std::fs::read_dir(&path) {
+                    Ok(dir) => files.extend(dir.filter_map(|e| e.ok()).map(|e| e.path()).filter(|p| p.extension().is_some_and(|e| e == "luauc"))),
+                    Err(_) => files.push(path),
+                }
+            }
+            files.sort();
+            if let Some(n) = sample
+                && n > 0
+                && files.len() > n
+            {
+                let step = files.len() as f64 / n as f64;
+                files = (0..n).map(|i| files[(i as f64 * step) as usize].clone()).collect();
+            }
+            match decompilers(&specs) {
+                Ok(d) => fidelity::run(files, &d, profile),
+                Err(e) => {
+                    eprintln!("{e}");
+                    return ExitCode::from(2);
+                }
+            }
+            ExitCode::SUCCESS
         }
         Command::Check { common, paths } => {
             let root = Path::new(env!("CARGO_MANIFEST_DIR"));

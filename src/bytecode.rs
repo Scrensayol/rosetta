@@ -9,7 +9,7 @@ const JUMPBACK: u8 = 24;
 const JUMPX: u8 = 67;
 
 // opcodes followed by an AUX word (Luau's getOpLength)
-fn has_aux(op: u8) -> bool {
+pub fn has_aux(op: u8) -> bool {
     matches!(op, 7 | 8 | 12 | 15 | 16 | 20 | 27..=32 | 53 | 55 | 58 | 60 | 66 | 74 | 75 | 77..=80 | 83..=88 | 90 | 91 | 93 | 94)
 }
 
