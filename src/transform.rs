@@ -22,9 +22,18 @@
 // 5. and control flow no compiler writes: short blocks copied in where something jumps to them
 //    (loops rotated, branches that never meet again), returns merged into shared exits, method
 //    calls without NAMECALL and comparisons with constants through a scratch register
+// 6. and loops with two ways in: in front of a loop's first block, a test of some register
+//    either goes on into the loop as before or runs a copy of that block and jumps past it,
+//    into the middle of the loop. Both ways do the same thing, but the loop can now be entered
+//    at two places, which no amount of if/while/repeat nesting can say (Luau has no goto)
+// 7. and data flow no compiler writes: an instruction that only computes a value is split on a
+//    test of some register's value, worked out ahead into a scratch register on one way only,
+//    then taken from there or computed again on a second test of the same value. The scratch
+//    register is defined on one path, read on another, holds values of every type over the
+//    function, and is never a local
 //
 // ROSETTA_TRANSFORM_OFF=shift,insert,multret,junk,nop,jumpnext,blocks,branches,arith,protos,names,lies,
-// copies,exits
+// copies,exits,entries,values
 // turns pieces off, and ROSETTA_TRANSFORM_ONLY=a-b rewrites only those functions, to find what
 // breaks a program or a decompiler
 
@@ -35,9 +44,9 @@ use crate::{
     rng::Rng,
 };
 
-pub const LEVELS: u8 = 5;
+pub const LEVELS: u8 = 7;
 // Bump when a rewrite changes: the hard tier's fingerprint includes it
-pub const VERSION: &str = "transform-5";
+pub const VERSION: &str = "transform-7";
 
 mod op {
     pub const NOP: u8 = 0;
@@ -844,6 +853,130 @@ fn duplicate_blocks(ins: Vec<Ins>, rng: &mut Rng) -> Vec<Ins> {
     })
 }
 
+// Level 6: loops with a second way in. For a loop whose first block (from the target of a jump
+// back to the next block start) is short, copyable and falls in from the code before it, a block
+// goes in front of it: a test of a register picked at random (any value: both ways do the same
+// thing, so what it holds doesn't matter, but nothing can work it out ahead of time) that either
+// skips to the loop as before or runs a copy of the loop's first block and then jumps to where
+// that block went on, inside the loop. The loop is then entered at its head and in its middle,
+// an irreducible control flow graph: no structured code has that shape without copying code or
+// adding state
+fn two_entries(ins: Vec<Ins>, rng: &mut Rng, regs: u8) -> Vec<Ins> {
+    let n = ins.len();
+    if regs == 0 {
+        return ins;
+    }
+    let mut leader = vec![false; n + 1];
+    let mut glued = vec![false; n + 1];
+    leader[0] = true;
+    for (k, i) in ins.iter().enumerate() {
+        if let Some(t) = i.target {
+            if is_fastcall(i.op) || i.op == op::LOADB {
+                for p in k + 1..=t.min(n) {
+                    glued[p] = true;
+                }
+            } else {
+                leader[t] = true;
+                leader[k + 1] = true;
+            }
+        }
+        if ends_block(i.op) {
+            leader[k + 1] = true;
+        }
+        if i.op == op::CAPTURE || (k > 0 && ins[k - 1].op == op::NAMECALL) {
+            glued[k] = true;
+        }
+    }
+    let end_of = |t: usize| (t + 1..=n).find(|&p| p == n || (leader[p] && !glued[p])).unwrap_or(n);
+    let copyable = |i: &Ins| !matches!(i.op, op::FORNPREP | op::FORNLOOP | op::FORGLOOP | op::FORGPREP_INEXT | op::FORGPREP_NEXT | op::FORGPREP | op::PREPVARARGS);
+    let s = spots(&ins);
+    // each loop head, and the furthest jump back to it
+    let mut back: BTreeMap<usize, usize> = BTreeMap::new();
+    for (k, i) in ins.iter().enumerate() {
+        if let Some(t) = i.target
+            && t <= k
+            && !is_fastcall(i.op)
+            && i.op != op::LOADB
+        {
+            let b = back.entry(t).or_insert(k);
+            *b = (*b).max(k);
+        }
+    }
+    let mut want = vec![false; n];
+    let mut ends = vec![0; n];
+    for (&h, &b) in &back {
+        let e = end_of(h);
+        let before = h.checked_sub(1).map(|p| &ins[p]);
+        let falls_in = before.is_some_and(|p| !ends_block(p.op) && !matches!(p.op, op::FORGPREP | op::FORGPREP_INEXT | op::FORGPREP_NEXT));
+        if falls_in && !glued[h] && !glued[e] && s.writes[h] && e > h && e <= b && e - h <= 8 && ins[h..e].iter().all(copyable) && rng.chance(80) {
+            want[h] = true;
+            ends[h] = e;
+        }
+    }
+    let mut r = Rng::new(rng.next());
+    insert(ins.clone(), &want.iter().copied().chain([false]).collect::<Vec<_>>(), |h| {
+        let e = ends[h];
+        let line = ins[h].lines.0;
+        let reg = r.below(regs as usize) as u8;
+        // the usual way in: on to the loop's head (an index past the block)
+        let mut block = vec![Ins::local_jump(if r.chance(50) { op::JUMPIFNOT } else { op::JUMPIF }, reg, usize::MAX, line)];
+        let start = block.len();
+        for c in &ins[h..e] {
+            let mut copy = Ins { orig: None, local: None, ..c.clone() };
+            if let Some(to) = c.target
+                && to > h
+                && to < e
+            {
+                copy.target = None;
+                copy.local = Some(start + to - h);
+            }
+            block.push(copy);
+        }
+        if !ends_block(ins[e - 1].op) {
+            block.push(Ins::jump(op::JUMP, 0, e, ins[e - 1].lines.1));
+        }
+        block
+    })
+}
+
+// Level 7: what only computes a value into its A register, and nothing else (no jump, no call,
+// nothing glued to it), from the loads to the arithmetic. LOADB only when it doesn't skip
+fn pure_dest(i: &Ins) -> bool {
+    matches!(i.op, 2 | 4 | 5 | 6 | 7 | 9 | 12 | 13 | 15 | 17 | 33..=52 | op::SUBRK | op::DIVRK | op::IDIV | op::IDIVK) || (i.op == op::LOADB && i.c() == 0)
+}
+
+// Level 7: each picked instruction I (A = something) becomes
+//     MOVE c R; JUMPIFNOT c +1; I with A = s; JUMPIFNOT c +2; MOVE A s; JUMP +1; I
+// so I runs once either way, but on one way its value was worked out early into s, which only
+// that way defines. c is a snapshot of a register picked at random (nothing can know which way
+// it goes), s is one scratch register shared by every split in the function
+fn split_values(ins: Vec<Ins>, rng: &mut Rng, regs: u8, c: u8, scratch: u8) -> Vec<Ins> {
+    let n = ins.len();
+    let s = spots(&ins);
+    let picks = (0..n).map(|k| s.writes[k] && s.writes[k + 1] && pure_dest(&ins[k]) && rng.chance(18)).collect::<Vec<_>>();
+    let mut r = Rng::new(rng.next());
+    replace(ins, |k, i| {
+        if !picks[k] {
+            return None;
+        }
+        let line = i.lines.0;
+        // (a LOADB that doesn't skip still decodes with the next instruction as its target: the
+        // early copy goes on to the second test instead)
+        let early = Ins { orig: None, target: None, word: (i.word & !0xff00) | ((scratch as u32) << 8), ..i.clone() };
+        let late = Ins { orig: None, ..i.clone() };
+        let from = r.below(regs.max(1) as usize) as u8;
+        Some(vec![
+            Ins::new(op::MOVE, c, from, 0, line),
+            Ins::local_jump(op::JUMPIFNOT, c, 3, line),
+            early,
+            Ins::local_jump(op::JUMPIFNOT, c, 6, line),
+            Ins::new(op::MOVE, i.a(), scratch, 0, line),
+            Ins::local_jump(op::JUMP, 0, 7, line),
+            late,
+        ])
+    })
+}
+
 // Level 5: returns that are word for word the same become jumps to one of them, so a function
 // has one shared exit instead of a return where each return statement was
 fn merge_returns(ins: Vec<Ins>, rng: &mut Rng) -> Vec<Ins> {
@@ -921,6 +1054,24 @@ fn transform_proto(p: &mut Proto, rng: &mut Rng, level: u8) -> Result<(), String
             vec![Ins::local_jump(op::JUMP, 0, 1, line)]
         }
     });
+
+    // level 6: loops with a second way in, worked out on the compiler's layout (loop heads are
+    // where jumps go back to) before blocks move
+    if level >= 6 && !off("entries") {
+        let mut r = Rng::new(rng.next());
+        let real = scratch.map_or(p.max_stack, |s| s);
+        ins = two_entries(ins, &mut r, real);
+    }
+
+    // level 7: values worked out early on one way only, in two scratch registers of its own past
+    // the others
+    if level >= 7 && !off("values") && p.max_stack <= 251 {
+        let real = scratch.map_or(p.max_stack, |s| s);
+        let at = p.max_stack;
+        p.max_stack += 2;
+        let mut r = Rng::new(rng.next());
+        ins = split_values(ins, &mut r, real, at, at + 1);
+    }
 
     // level 3: branches that always go one way guarding junk, testing scratch registers past
     // every other (blocks move at level 2, below)

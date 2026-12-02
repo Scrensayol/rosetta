@@ -41,6 +41,10 @@ pub struct Extra {
     // or writes (1), and every field of a standard library table it reads or writes too (2). The
     // log goes in with what it printed, in order, so it has to match (see ENV_PROXY)
     pub env: u8,
+    // not a compiler option: line numbers in error messages ("prog:12: ...") are kept instead of
+    // normalized away, so a decompile has to put what errors on the line it was on (debug
+    // levels 1 and 2 carry every instruction's line, so a decompiler can)
+    pub lines: u8,
 }
 
 pub const MUTABLE_GLOBALS: [&str; 8] = ["math", "string", "table", "bit32", "buffer", "utf8", "os", "coroutine"];
@@ -68,6 +72,7 @@ impl Extra {
                 "x" => extra.transform = value.parse().ok().filter(|v| (1..=crate::transform::LEVELS).contains(v))?,
                 "o" => extra.obfuscate = value.parse().ok().filter(|v| (1..=crate::obfuscate::LEVELS).contains(v))?,
                 "e" => extra.env = value.parse().ok().filter(|v| (1..=ENV_LEVELS).contains(v))?,
+                "l" => extra.lines = value.parse().ok().filter(|v| *v == 1)?,
                 _ => return None,
             }
             text = &rest[end..];
@@ -78,7 +83,7 @@ impl Extra {
 
 impl fmt::Display for Extra {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
-        for (flag, value) in [("c", self.coverage as u32), ("t", self.type_info as u32), ("m", self.mutable as u32), ("d", self.disabled as u32), ("x", self.transform as u32), ("o", self.obfuscate as u32), ("e", self.env as u32)] {
+        for (flag, value) in [("c", self.coverage as u32), ("t", self.type_info as u32), ("m", self.mutable as u32), ("d", self.disabled as u32), ("x", self.transform as u32), ("o", self.obfuscate as u32), ("e", self.env as u32), ("l", self.lines as u32)] {
             if value != 0 {
                 write!(f, "+{flag}{value}")?;
             }
@@ -89,12 +94,12 @@ impl fmt::Display for Extra {
 
 impl Profile {
     pub const ALL: [Profile; 6] = [
-        Profile { opt: 0, debug: 1, extra: Extra { coverage: 0, type_info: 0, mutable: 0, disabled: 0, transform: 0, obfuscate: 0, env: 0 } },
-        Profile { opt: 1, debug: 1, extra: Extra { coverage: 0, type_info: 0, mutable: 0, disabled: 0, transform: 0, obfuscate: 0, env: 0 } },
-        Profile { opt: 2, debug: 1, extra: Extra { coverage: 0, type_info: 0, mutable: 0, disabled: 0, transform: 0, obfuscate: 0, env: 0 } },
-        Profile { opt: 0, debug: 2, extra: Extra { coverage: 0, type_info: 0, mutable: 0, disabled: 0, transform: 0, obfuscate: 0, env: 0 } },
-        Profile { opt: 1, debug: 2, extra: Extra { coverage: 0, type_info: 0, mutable: 0, disabled: 0, transform: 0, obfuscate: 0, env: 0 } },
-        Profile { opt: 2, debug: 2, extra: Extra { coverage: 0, type_info: 0, mutable: 0, disabled: 0, transform: 0, obfuscate: 0, env: 0 } },
+        Profile { opt: 0, debug: 1, extra: Extra { coverage: 0, type_info: 0, mutable: 0, disabled: 0, transform: 0, obfuscate: 0, env: 0, lines: 0 } },
+        Profile { opt: 1, debug: 1, extra: Extra { coverage: 0, type_info: 0, mutable: 0, disabled: 0, transform: 0, obfuscate: 0, env: 0, lines: 0 } },
+        Profile { opt: 2, debug: 1, extra: Extra { coverage: 0, type_info: 0, mutable: 0, disabled: 0, transform: 0, obfuscate: 0, env: 0, lines: 0 } },
+        Profile { opt: 0, debug: 2, extra: Extra { coverage: 0, type_info: 0, mutable: 0, disabled: 0, transform: 0, obfuscate: 0, env: 0, lines: 0 } },
+        Profile { opt: 1, debug: 2, extra: Extra { coverage: 0, type_info: 0, mutable: 0, disabled: 0, transform: 0, obfuscate: 0, env: 0, lines: 0 } },
+        Profile { opt: 2, debug: 2, extra: Extra { coverage: 0, type_info: 0, mutable: 0, disabled: 0, transform: 0, obfuscate: 0, env: 0, lines: 0 } },
     ];
 
     pub fn new(opt: u8, debug: u8) -> Profile {
@@ -280,6 +285,8 @@ end
 "#;
 
 pub const ENV_LEVELS: u8 = 2;
+// Bump when the observed environment changes what it logs: the observed tier's fingerprint has it
+pub const OBSERVED_VERSION: &str = "observed-1";
 
 // The observed environment (+e): the program's function environment becomes an empty table whose
 // metamethods log every global read ("get x") and write ("set x = v") before passing it through to
@@ -378,11 +385,14 @@ pub fn run(bytecode: &[u8]) -> Observation {
 }
 
 pub fn run_with(bytecode: &[u8], library: Option<&Library>) -> Observation {
-    run_env(bytecode, library, 0)
+    run_env(bytecode, library, Extra::default())
 }
 
-// run_with in the observed environment at this level (0: the plain one)
-pub fn run_env(bytecode: &[u8], library: Option<&Library>, env: u8) -> Observation {
+// run_with, watched the way the profile's extras say: in the observed environment (env), and
+// with error lines kept (lines)
+pub fn run_env(bytecode: &[u8], library: Option<&Library>, watch: Extra) -> Observation {
+    let env = watch.env;
+    let keep_lines = watch.lines > 0;
     let lua = Lua::new();
     let _ = lua.set_memory_limit(64 << 20);
 
@@ -447,7 +457,7 @@ pub fn run_env(bytecode: &[u8], library: Option<&Library>, env: u8) -> Observati
         let record = lua
             .create_function_mut(move |_, (name, args): (String, MultiValue)| {
                 // line numbers and addresses normalized before anything is cut short
-                let args = args.iter().map(|v| clip(&normalize(&shallow_full(v), &mut addresses))).collect::<Vec<_>>();
+                let args = args.iter().map(|v| clip(&normalize_lines(&shallow_full(v), &mut addresses, keep_lines))).collect::<Vec<_>>();
                 calls.borrow_mut().push(format!("{name}({})", args.join(", ")));
                 Ok(())
             })
@@ -474,19 +484,23 @@ pub fn run_env(bytecode: &[u8], library: Option<&Library>, env: u8) -> Observati
             }
         }
     };
+    // the program's function, in the observed environment when the profile asks for it
+    let observe = |main: mlua::Function| -> mlua::Result<mlua::Function> {
+        if env == 0 {
+            return Ok(main);
+        }
+        static ENV_CODE: std::sync::OnceLock<Vec<u8>> = std::sync::OnceLock::new();
+        let code = ENV_CODE.get_or_init(|| compile(ENV_PROXY, Profile::new(1, 1)).expect("the observed environment compiles"));
+        let log = log.clone();
+        let push = lua.create_function(move |_, line: String| {
+            log.borrow_mut().push(line);
+            Ok(())
+        })?;
+        lua.load(&code[..]).set_mode(ChunkMode::Binary).set_name("=env").call::<mlua::Function>((main, env, push))
+    };
     let result = match library {
         None => (|| {
-            let mut main = lua.load(bytecode).set_mode(ChunkMode::Binary).set_name("=prog").into_function()?;
-            if env > 0 {
-                static ENV_CODE: std::sync::OnceLock<Vec<u8>> = std::sync::OnceLock::new();
-                let code = ENV_CODE.get_or_init(|| compile(ENV_PROXY, Profile::new(1, 1)).expect("the observed environment compiles"));
-                let log = log.clone();
-                let push = lua.create_function(move |_, line: String| {
-                    log.borrow_mut().push(line);
-                    Ok(())
-                })?;
-                main = lua.load(&code[..]).set_mode(ChunkMode::Binary).set_name("=env").call::<mlua::Function>((main, env, push))?;
-            }
+            let main = observe(lua.load(bytecode).set_mode(ChunkMode::Binary).set_name("=prog").into_function()?)?;
             returned = finish(run.call::<MultiValue>(main)?)?;
             Ok(())
         })(),
@@ -504,7 +518,7 @@ pub fn run_env(bytecode: &[u8], library: Option<&Library>, env: u8) -> Observati
                 })?
             };
             lua.globals().set("require", require)?;
-            let module = lua.load(bytecode).set_mode(ChunkMode::Binary).set_name("=prog").call::<mlua::Value>(())?;
+            let module = observe(lua.load(bytecode).set_mode(ChunkMode::Binary).set_name("=prog").into_function()?)?.call::<mlua::Value>(())?;
             modules.raw_set(library.name.as_str(), module)?;
             let tests = lua.load(&library.tests[..]).set_mode(ChunkMode::Binary).set_name("=tests").into_function()?;
             finish(run.call::<MultiValue>(tests)?).map(|_| ())
@@ -520,9 +534,9 @@ pub fn run_env(bytecode: &[u8], library: Option<&Library>, env: u8) -> Observati
     };
 
     let mut addresses = HashMap::new();
-    let log = log.borrow().iter().map(|line| normalize(line, &mut addresses)).collect();
+    let log = log.borrow().iter().map(|line| normalize_lines(line, &mut addresses, keep_lines)).collect();
     let ending = match ending {
-        Ending::Errored(text) => Ending::Errored(normalize(&text, &mut addresses)),
+        Ending::Errored(text) => Ending::Errored(normalize_lines(&text, &mut addresses, keep_lines)),
         other => other,
     };
     // a run that hit the budget or ran out of memory is cut off somewhere arbitrary: what it left
@@ -730,6 +744,11 @@ fn error_text(error: &mlua::Error) -> String {
 // And "attempt to call missing method 'm' of table" -> "attempt to call a nil value": the same
 // failure, worded by whether the call went through NAMECALL, and o:m() and o.m(o) do the same
 pub fn normalize(text: &str, addresses: &mut HashMap<String, usize>) -> String {
+    normalize_lines(text, addresses, false)
+}
+
+// normalize, keeping "prog:12:" as it is when keep_lines is set
+pub fn normalize_lines(text: &str, addresses: &mut HashMap<String, usize>, keep_lines: bool) -> String {
     const MISSING: &str = "attempt to call missing method '";
     let bytes = text.as_bytes();
     let mut out = String::with_capacity(text.len());
@@ -746,7 +765,7 @@ pub fn normalize(text: &str, addresses: &mut HashMap<String, usize>) -> String {
                 continue;
             }
         }
-        if text[i..].starts_with("prog:") {
+        if !keep_lines && text[i..].starts_with("prog:") {
             let digits = bytes[i + 5..].iter().take_while(|b| b.is_ascii_digit()).count();
             if digits > 0 && bytes.get(i + 5 + digits) == Some(&b':') {
                 out.push_str("prog:?:");
