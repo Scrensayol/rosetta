@@ -316,9 +316,9 @@ fn about(source: &str) -> Option<String> {
 // generator typed-v3: 4000 programs at every profile against sunberry and Tovek, then 2000 at
 // O2g1 and O1g2 against Composite, luarust, luacid and AnnonyA). Who got each wrong is in the
 // comment. A generator change makes these other programs: search again then
-const GAUNTLET: [(Grammar, u64); 11] = [
-    (Grammar::Full, 20281),  // tovek
-    (Grammar::Full, 21830),  // tovek
+const GAUNTLET: [(Grammar, u64); 27] = [
+    (Grammar::Full, 20281), // tovek
+    (Grammar::Full, 21830), // tovek
     (Grammar::Nasty, 22362), // sunberry
     (Grammar::Nasty, 22366), // sunberry
     (Grammar::Nasty, 22744), // sunberry
@@ -327,7 +327,23 @@ const GAUNTLET: [(Grammar, u64); 11] = [
     (Grammar::Nasty, 23359), // tovek
     (Grammar::Nasty, 23851), // tovek
     (Grammar::Nasty, 23854), // tovek
-    (Grammar::Full, 24713),  // luarust
+    (Grammar::Full, 24713), // luarust
+    (Grammar::Nasty, 25114), // annonya, luacid
+    (Grammar::Nasty, 25115), // annonya
+    (Grammar::Nasty, 25245), // annonya
+    (Grammar::Nasty, 25320), // annonya
+    (Grammar::Nasty, 25339), // annonya
+    (Grammar::Nasty, 25398), // annonya
+    (Grammar::Nasty, 25429), // annonya
+    (Grammar::Nasty, 25433), // annonya
+    (Grammar::Nasty, 25568), // composite-rust
+    (Grammar::Nasty, 25628), // annonya
+    (Grammar::Nasty, 25639), // annonya, luacid
+    (Grammar::Nasty, 25674), // composite-luau
+    (Grammar::Nasty, 25788), // annonya
+    (Grammar::Nasty, 25860), // composite-luau
+    (Grammar::Nasty, 25879), // luarust
+    (Grammar::Nasty, 25940), // annonya
 ];
 
 fn sections(tier: Tier) -> Vec<Section> {

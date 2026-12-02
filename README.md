@@ -102,10 +102,23 @@ cargo build --release
 
 | tier | programs | round trips |
 | --- | --- | --- |
-| quick | the 55 cases, 6 limits programs, 16 libraries, and the 100 generated programs and mutants with the most bytecode features | 1,062 |
-| full | the cases, limits programs, libraries, 1000 generated programs and 1000 mutants | 12,462 |
-| hard-quick / hard-full | the same programs with their bytecode rewritten first | 1,062 / 12,462 |
-| obfuscated | quick's programs but the limits ones, obfuscated as source first | 1,026 |
+| quick | the 62 cases, 6 limits programs, 16 libraries, the 27 gauntlet programs, and the 100 generated programs and mutants with the most bytecode features | 1,266 |
+| full | the cases, limits programs, libraries, gauntlet, 1000 generated programs and 1000 mutants | 12,666 |
+| hard-quick / hard-full | the same programs with their bytecode rewritten first | 1,266 / 12,666 |
+| obfuscated | quick's programs but the limits ones, obfuscated as source first | 1,230 |
+| observed | quick's programs in an environment that logs every global they touch, with error lines kept | 1,266 |
+| nightmare | quick's programs but the limits ones, obfuscated as source and then rewritten at x6 or x7 | 1,230 |
+| malformed | quick's programs but the limits ones, with their bytecode broken on purpose | 1,230 |
+| typed | the cases and libraries that have types, compiled with type information | 204 |
+| matrix | quick's programs compiled by five older Luau releases (bytecode v3 to v6) | 1,260 |
+| readable | quick's programs, where a pass also has to read like the original | 1,266 |
+
+Every tier has the gauntlet too: generated programs from far past the bench's own seeds that a
+strong decompiler got wrong when they were searched for (`GAUNTLET` in
+[src/bench.rs](src/bench.rs)). A case split by `--- module: <name>` lines is a module graph: each
+module is compiled, decompiled and recompiled on its own, and `require` (as Roblox's: once, one
+value, a cycle errors) loads them, the originals for what the program has to do and the
+recompiled ones for what it did.
 
 `bench` writes `<name>-<tier>.json` with every program's verdict at every profile.
 `--options name=...` records the settings a decompiler ran with, which the result page shows. `--gallery`
@@ -116,7 +129,7 @@ Other commands: `check` (cases only), `fuzz`, `mutate`, `gen`, `compile`, `trans
 `library-check`, `gallery`, plus `--reduce` to shrink a failing program and
 `--baseline` for CI. `rosetta help` lists them all.
 
-The suite is pinned as `rosetta-5` (Luau 0.747): which programs run and how is hashed, so two
+The suite is pinned as `rosetta-6` (Luau 0.747): which programs run and how is hashed, so two
 results with the same hash ran the same programs.
 
 ### The hard tiers
@@ -134,12 +147,14 @@ from quick and full.
 | x3 | + opaque always-taken branches guarding junk, shuffled functions, no upvalue names |
 | x4 | + debug info that lies: every register named over ranges that mean nothing, with keywords, non-identifiers, the program's own globals and decompiler-style names like `v1`, often two live registers under one name; fake parameter, upvalue and function names; scrambled line info |
 | x5 | + control flow no compiler writes: short blocks copied in wherever something jumps to them (loops rotated so the test runs in two places, if/else branches that never meet again), returns merged into shared exits, method calls without `NAMECALL`, comparisons with constants through a scratch register |
+| x6 | + loops with two ways in: a loop's head copied before it, with a branch that jumps past it into the body (irreducible control flow, which no structured source has) |
+| x7 | + values written on one path only: an instruction split into a copy that writes a scratch register and a test that picks it up later, so a register holds a value only when an earlier branch went one way |
 
-Each hard profile runs at one level: `O0g1+x5`, `O1g0+x2`, `O2g1+x4`, `O0g0+x1`, `O1g2+x3`,
-`O2g2+x5`. Two of them are stripped (debug level 0: no function names, no locals, no line info),
+Each hard profile runs at one level: `O0g1+x7`, `O1g0+x2`, `O2g1+x4`, `O0g0+x1`, `O1g2+x6`,
+`O2g2+x7`. Two of them are stripped (debug level 0: no function names, no locals, no line info),
 the way some dumps are. None of this changes what a program does, which the round trip checks: a decompiler
 that trusts debug info has to check it against the code first, and one that recognizes the
-compiler's shapes instead of following the control flow has nothing to recognize at x5.
+compiler's shapes instead of following the control flow has nothing to recognize from x5 up.
 
 ### The obfuscated tier
 
@@ -180,6 +195,61 @@ cases as something its own VM compiler can't parse. Where its VM can't compile a
 the program is left out rather than passed along without one. What survives is few but mean: its
 VM still has bugs (`{ b = false or nil, 5 }` does arithmetic on nil), and a Lua-in-Lua interpreter
 runs the harder generated programs past the step budget.
+
+### The nightmare tier
+
+The obfuscated tier's programs with their bytecode then rewritten at x6 or x7: `O0g1+o1+x7`,
+`O1g1+o4+x6`, `O2g1+o3+x7`, `O0g2+o2+x6`, `O1g2+o3+x6`, `O2g2+o4+x7`. Each step is checked
+like its own tier's.
+
+### The observed tier
+
+Printing the same thing isn't all a program does. The observed tier runs each program in an
+environment that logs every global and library field it reads or writes, in order
+(`[env] get print`), and keeps line numbers in error messages (`+e2+l1`). The output has to
+touch the same globals in the same order and fail on the same lines: a decompiler that hoists a
+global read, drops one it thinks is unused, or adds a `math.sqrt` that wasn't there fails. Since
+Luau's compiler folds builtins it knows (`type("x")`) only when nothing could have changed them,
+this tier compiles with every builtin turned off, so what's folded doesn't depend on the source's
+shape.
+
+### The malformed tier
+
+A decompiler that reads bytecode from the internet gets broken bytecode sooner or later. The
+malformed tier breaks it on purpose ([src/malformed.rs](src/malformed.rs)), one way per profile:
+`b1` cut short, `b2` bits flipped, `b3` opcodes that don't exist, `b4` operands out of range, `b5`
+jumps out of the function or into an AUX word, `b6` tables pointing nowhere. Nothing right can
+come back, so nothing is compared: a decompiler passes when it ends on its own, refusing or
+giving output, and fails when it crashes or runs past 30 seconds.
+
+### The typed tier
+
+The cases and libraries that have types, compiled with type information for every function
+(`+t1+y1`). A pass has to bring back every function's parameter and upvalue types as well, which
+the recompiled bytecode's type information shows.
+
+### The compiler matrix
+
+Scripts in old dumps came from old compilers. The matrix tier compiles quick's programs with five
+older Luau releases (545, 609, 624, 663 and 701: bytecode v3, v4, v5 and v6), built from
+[luau0-src](https://crates.io/crates/luau0-src) by [compilers/build.sh](compilers/build.sh)
+(`+k545`). What comes back is recompiled with today's compiler, since the old bytecode runs on
+today's VM all the same. `debug_observable` is left out: older releases name fewer functions.
+
+### The readability tier
+
+Quick's programs, where a pass also has to read like the original (`+r1`): no more than 1.5
+times its tokens, no endless loops it didn't have, nesting no more than two deeper, half its token
+shape in order, and at debug level 2 nine in ten of its local names. Each of those is something a
+reader would have to undo by hand.
+
+### Recompile fidelity
+
+`rosetta fidelity <dir> --decompiler ...` scores a decompiler on real scripts, Roblox-encoded
+bytecode as an executor dumps it (any version from 3 to 14). Nothing can run, so it's a score
+and not a tier: each script is decompiled and recompiled at O2, and the recompiled chunk's
+functions, string constants and opcode mix are set beside the original's. Run `--decompiler
+empty=true` next to it for the floor: about half of a game's scripts are a lone main function.
 
 ## Results
 
