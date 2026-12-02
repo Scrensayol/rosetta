@@ -1,0 +1,12 @@
+[package]
+name = "luauc"
+version = "0.1.0"
+edition = "2021"
+publish = false
+build = "build.rs"
+
+# (build.sh pins this to each release in turn)
+[build-dependencies]
+luau0-src = "=LUAU_SRC_VERSION"
+
+[workspace]

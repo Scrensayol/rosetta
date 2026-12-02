@@ -131,7 +131,8 @@ pub fn check_with(source: &str, library: Option<&Library>, profile: Profile, dec
             return Verdict { want: Some(want), ..Verdict::new(kind, e) };
         }
     };
-    let recompiled = match luau::compile(&output, profile) {
+    // (an older release's program comes back to today's compiler)
+    let recompiled = match luau::compile(&output, Profile { extra: luau::Extra { compiler: 0, ..profile.extra }, ..profile }) {
         Ok(b) => b,
         Err(e) => {
             return Verdict { output: Some(output), want: Some(want), ..Verdict::new(Kind::RecompileFailed, e) };
@@ -158,7 +159,7 @@ pub fn check_with(source: &str, library: Option<&Library>, profile: Profile, dec
     let stable = match (kind, twice) {
         (Kind::Pass, true) => match decompiler.decompile(&bytecode).0 {
             Ok(again) if again == output => Some(Ok(())),
-            Ok(again) => match luau::compile(&again, profile) {
+            Ok(again) => match luau::compile(&again, Profile { extra: luau::Extra { compiler: 0, ..profile.extra }, ..profile }) {
                 Ok(b) => {
                     let got_again = luau::run_env(&b, library, profile.extra);
                     if got_again != want {
