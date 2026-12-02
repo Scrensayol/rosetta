@@ -8,5 +8,7 @@ set -eu
 unset LUAU_DECOMPILE_OPTS
 out=$(mktemp)
 trap 'rm -f "$out"' EXIT
-node "${ANNONYA_DIR:-$HOME/Documents/rosetta-candidates/annonya}/dist/cli.js" decompile "$1" >"$out"
+# Rosetta kills this shell at its 30 s limit, which would leave node running on, orphaned: timeout
+# outlives the shell and stops node a second after Rosetta has already called it a timeout.
+timeout -s KILL 31 node "${ANNONYA_DIR:-$HOME/Documents/rosetta-candidates/annonya}/dist/cli.js" decompile "$1" >"$out"
 sed '1{/^-- \[\[ annonya\.github\.io \]\].*decompiled at/d}' "$out"

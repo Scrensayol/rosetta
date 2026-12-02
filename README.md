@@ -183,39 +183,43 @@ runs the harder generated programs past the step budget.
 
 ## Results
 
-Suite rosetta-5, run 2026-11-28 and 29; AnnonyA and sunberry run 2026-12-01. Round trips passed
-(obfuscated is out of 615 or 616 usable, the others out of 1,062 and 12,462):
+Suite rosetta-5. Quick and full ran 2026-11-28 and 29 (AnnonyA and sunberry 2026-12-01); every
+hard-tier row but lua.expert's, every Fission row, and the obfuscated rows of AnnonyA, sunberry and
+Composite ran 2026-12-01 and 02. Round trips passed (obfuscated is out of 615 or 616 usable, the
+others out of 1,062 and 12,462):
 
 | decompiler | quick | full | hard-quick | hard-full | obfuscated | wrong (full / hard-full / obfuscated) |
 | --- | --- | --- | --- | --- | --- | --- |
-| AnnonyA 0.2.0 (8209bed) | 1,062 | 12,462 | 1,029 | 12,024 | - | 0 / 437 / - |
-| sunberry 0.5.7 (c2e089e) | 1,058 | 12,450 | 588 | 6,954 | 103 | 0 / 0 / 0 |
-| Composite rust | 1,047 | 12,417 | 806 | 9,462 | 438 | 32 / 53 / 0 |
-| Composite luau | 1,045 | 12,405 | 691 | 8,398 | 420 | 25 / 484 / 0 |
-| luacid | 1,050 | 12,290 | 364 | 4,622 | 216 | 164 / 2,300 / 14 |
-| luarust 2.7.1 | 1,045 | 12,288 | 1,011 | 12,023 | 401 | 165 / 425 / 88 |
+| AnnonyA 0.2.0 (8209bed) | 1,062 | 12,462 | 1,029 | 12,024 | 211 | 0 / 437 / 3 |
+| sunberry 0.5.7 (c2e089e) | 1,058 | 12,450 | 588 | 6,954 | 80 | 0 / 0 / 0 |
+| Composite rust | 1,047 | 12,417 | 1,061 | 12,462 | 570 | 32 / 0 / 0 |
+| Composite luau | 1,045 | 12,405 | 1,059 | 12,447 | 494 | 25 / 0 / 0 |
+| luacid | 1,050 | 12,290 | 396 | 4,651 | 216 | 164 / 2,240 / 14 |
+| luarust 2.7.1 (hard tiers 2.9) | 1,045 | 12,288 | 1,053 | 12,430 | 401 | 165 / 26 / 88 |
 | lua.expert | 1,035 | 12,087 | 160 | 1,828 | 481 | 176 / 1 / 0 |
 | Tovek 2.7 | 966 | 11,900 | 161 | 1,840 | 490 | 38 / 0 / 0 |
-| Oracle v2 | 989 | 11,740 | 366 | 4,273 | 463 | 720 / 1,393 / 0 |
+| Oracle v2 | 989 | 11,740 | 366 | 4,264 | 463 | 720 / 1,379 / 0 |
 | sunberry (old core) | 684 | 8,259 | 99 | 706 | 0 | 4,195 / 11,751 / 614 |
+| Fission 1.0.5-beta | 643 | 7,612 | 133 | 1,340 | 323 | 4,838 / 11,120 / 260 |
 
 "wrong" counts wrong output plus output that doesn't recompile: luarust's 88 on the obfuscated
 tier don't recompile, and most of luacid's hard-full ones don't either. The hard tiers got
 meaner in rosetta-5 (x4 lies in the debug info, x5 writes control flow no compiler writes, two
-profiles strip debug info to level 0), and only AnnonyA and luarust still get most of hard-full. Tovek gets
-the most of the obfuscated tier and is wrong nowhere on hard-full or obfuscated; sunberry fails
-most of the obfuscated tier but isn't wrong there either. The obfuscated tier's usable count is
-615 or 616 because one md5 variant runs close to the time limit: usable in five runs, not in four.
-Composite runs as two rows, one per backend (`?backend=luau` or `rust`), each result naming the
-Composite build it ran on; Composite redeployed during both obfuscated runs. Fission has no
-rosetta-5 run yet, and AnnonyA hasn't run the obfuscated tier (sunberry's obfuscated score is
-0.5.7's).
+profiles strip debug info to level 0). Composite rust is the first to pass all of hard-full, and
+Composite luau, luarust and AnnonyA get almost all of it; Composite rust also gets the most of the
+obfuscated tier, wrong nowhere on either. Tovek is wrong nowhere on hard-full or obfuscated;
+sunberry fails most of the obfuscated tier but isn't wrong there either. sunberry c2e089e's
+obfuscated score is below 0.5.7's 103 because of 30 s timeouts: a fix for closures made in loops
+made its lifter slower on that bytecode. The obfuscated tier's usable count is 615 or 616 because
+one md5 variant runs close to the time limit: usable in some runs, not in others.
 
-The hard-tier numbers of everyone but AnnonyA and sunberry ran before transform-5 (#4): x5 used
-to pick its rewrites in a different order on every run, so those runs didn't all see the same
-bytecode. Since transform-5, x5 gives the same bytecode every time; the other hard-tier rows
-get rerun on it, and until then the website marks them "old bytecode". Per-test verdicts, failures, readability and "same calls" for every run are
-on [the website](https://rosetta.wtf/), and rosetta-4's results are archived there.
+Composite runs as two rows, one per backend (`?backend=luau` or `rust`), each result naming the
+Composite build it ran on (Composite redeployed during the rust obfuscated run). lua.expert's
+server answered every request with Cloudflare's 522 for the whole rerun, so its hard-tier rows
+are still from before transform-5 (#4), when x5 picked its rewrites in a different order every run;
+the website marks them "old bytecode" until they're rerun. Per-test verdicts, failures, readability
+and "same calls" for every run are on [the website](https://rosetta.wtf/), and rosetta-4's results
+are archived there.
 
 Rosetta started inside sunberry and shares its author, so be suspicious: everything needed to
 rerun these numbers is here, and cases that break sunberry are as welcome as any other.
