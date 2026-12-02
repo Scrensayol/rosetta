@@ -61,6 +61,65 @@ pub fn check(source: &str, library: Option<&Library>, profile: Profile, decompil
 // One that's right but different only shows in `stable`. A second decompile that fails or refuses
 // isn't held against it (a web API's hiccup looks the same)
 pub fn check_with(source: &str, library: Option<&Library>, profile: Profile, decompiler: &dyn Decompiler, twice: bool) -> Verdict {
+    // a module graph: the main program goes the usual way, and each module is compiled,
+    // rewritten, decompiled and recompiled on its own first. The originals sit behind require
+    // for what the program has to do, the recompiled ones for what it did
+    let (main, modules) = luau::split_modules(source);
+    if modules.is_empty() || profile.extra.broken > 0 {
+        return check_main(if modules.is_empty() { source } else { &main }, library, profile, decompiler, twice, [&[], &[], &[]]);
+    }
+    let mut originals = Vec::new();
+    let mut rewritten = Vec::new();
+    let mut recompiled = Vec::new();
+    for (name, text) in &modules {
+        let text = match profile.extra.obfuscate {
+            0 => text.clone(),
+            level => match obfuscate::apply(text, level) {
+                Ok(t) => t,
+                Err(e) => return Verdict::new(Kind::Unusable, format!("the obfuscator can't take module {name}: {e}")),
+            },
+        };
+        let bytecode = match luau::compile(&text, profile) {
+            Ok(b) => b,
+            Err(e) => return Verdict::new(Kind::Unusable, format!("module {name} doesn't compile: {e}")),
+        };
+        // (a module's transform is checked with the program's: see check_main)
+        let given = match profile.extra.transform {
+            0 => bytecode.clone(),
+            level => match transform::apply(&bytecode, level) {
+                Ok(t) => t,
+                Err(e) => return Verdict::new(Kind::Unusable, format!("the transform can't read module {name}: {e}")),
+            },
+        };
+        originals.push((name.clone(), bytecode));
+        rewritten.push((name.clone(), given.clone()));
+        let output = match decompiler.decompile(&given).0 {
+            Ok(o) => o,
+            Err(e) => {
+                let kind = if e.starts_with("unsupported") { Kind::Refused } else { Kind::DecompileFailed };
+                return Verdict::new(kind, format!("module {name}: {e}"));
+            }
+        };
+        match luau::compile(&output, Profile { extra: luau::Extra { compiler: 0, ..profile.extra }, ..profile }) {
+            Ok(b) => recompiled.push((name.clone(), b)),
+            Err(e) => return Verdict { output: Some(output), ..Verdict::new(Kind::RecompileFailed, format!("module {name}: {e}")) },
+        }
+    }
+    check_main(&main, library, profile, decompiler, twice, [&originals, &rewritten, &recompiled])
+}
+
+fn check_main(
+    source: &str,
+    library: Option<&Library>,
+    profile: Profile,
+    decompiler: &dyn Decompiler,
+    twice: bool,
+    // a module graph's modules: as compiled, as the decompiler got them (rewritten at the
+    // transform level), and as recompiled from what it gave back
+    [originals, rewritten, recompiled_modules]: [&[(String, Vec<u8>)]; 3],
+) -> Verdict {
+    let want_run = |b: &[u8]| luau::with_modules(originals, || luau::run_env(b, library, profile.extra));
+    let got_run = |b: &[u8]| luau::with_modules(recompiled_modules, || luau::run_env(b, library, profile.extra));
     // the obfuscated tier: the original program sets what has to be printed, and the obfuscated
     // one, which is what gets compiled and decompiled, has to print exactly that. If it doesn't,
     // the obfuscator broke it, and it counts for nobody
@@ -90,13 +149,13 @@ pub fn check_with(source: &str, library: Option<&Library>, profile: Profile, dec
             Err(e) => Verdict::new(Kind::DecompileFailed, e),
         };
     }
-    let want = luau::run_env(&bytecode, library, profile.extra);
+    let want = want_run(&bytecode);
     if want.ending == Ending::TimedOut {
         return Verdict::new(Kind::Unusable, "input exhausts the step budget");
     }
     if let Some(original) = original {
         let reference = match luau::compile(original, profile) {
-            Ok(b) => luau::run_env(&b, library, profile.extra),
+            Ok(b) => want_run(&b),
             Err(e) => return Verdict::new(Kind::Unusable, format!("input doesn't compile: {e}")),
         };
         if reference != want {
@@ -113,7 +172,7 @@ pub fn check_with(source: &str, library: Option<&Library>, profile: Profile, dec
         0 => bytecode,
         level => match transform::apply(&bytecode, level) {
             Ok(t) => {
-                let seen = luau::run_env(&t, library, profile.extra);
+                let seen = luau::with_modules(rewritten, || luau::run_env(&t, library, profile.extra));
                 if seen != want {
                     return Verdict::new(Kind::Unusable, format!("the transform changed what the program does: {}", first_difference(&want, &seen)));
                 }
@@ -138,7 +197,7 @@ pub fn check_with(source: &str, library: Option<&Library>, profile: Profile, dec
             return Verdict { output: Some(output), want: Some(want), ..Verdict::new(Kind::RecompileFailed, e) };
         }
     };
-    let got = luau::run_env(&recompiled, library, profile.extra);
+    let got = got_run(&recompiled);
     let (mut kind, mut detail) = if got == want { (Kind::Pass, String::new()) } else { (Kind::Mismatch, first_difference(&want, &got)) };
     // the typed tier: a pass has to bring the types back too
     if kind == Kind::Pass
@@ -153,7 +212,7 @@ pub fn check_with(source: &str, library: Option<&Library>, profile: Profile, dec
     let calls = (kind == Kind::Pass)
         .then(|| match want.calls.first_difference(&got.calls) {
             None => Some(Ok(())),
-            Some(why) => (luau::run_env(&bytecode, library, profile.extra).calls == want.calls).then_some(Err(why)),
+            Some(why) => (want_run(&bytecode).calls == want.calls).then_some(Err(why)),
         })
         .flatten();
     let stable = match (kind, twice) {
@@ -161,7 +220,7 @@ pub fn check_with(source: &str, library: Option<&Library>, profile: Profile, dec
             Ok(again) if again == output => Some(Ok(())),
             Ok(again) => match luau::compile(&again, Profile { extra: luau::Extra { compiler: 0, ..profile.extra }, ..profile }) {
                 Ok(b) => {
-                    let got_again = luau::run_env(&b, library, profile.extra);
+                    let got_again = got_run(&b);
                     if got_again != want {
                         let detail = format!("decompiled again, other output, and wrong: {}", first_difference(&want, &got_again));
                         return Verdict { output: Some(again), want: Some(want), got: Some(got_again), ..Verdict::new(Kind::Mismatch, detail) };

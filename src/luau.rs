@@ -425,6 +425,84 @@ impl Library {
     }
 }
 
+// A module graph's other modules, by name, for the runs on this thread (see with_modules): a
+// program's require resolves to them
+thread_local! {
+    static MODULES: RefCell<Vec<(String, Vec<u8>)>> = const { RefCell::new(Vec::new()) };
+}
+
+// Runs f with these modules behind require: the originals for what a program has to do, the
+// recompiled ones for what it did
+pub fn with_modules<T>(modules: &[(String, Vec<u8>)], f: impl FnOnce() -> T) -> T {
+    MODULES.with(|m| *m.borrow_mut() = modules.to_vec());
+    let result = f();
+    MODULES.with(|m| m.borrow_mut().clear());
+    result
+}
+
+// Splits a module graph's source at its `--- module: <name>` lines: the text before the first
+// is the main program, each section after it a module that require(<name>) loads. A program
+// without them is all main
+pub fn split_modules(source: &str) -> (String, Vec<(String, String)>) {
+    let mut main = String::new();
+    let mut modules: Vec<(String, String)> = Vec::new();
+    for line in source.split_inclusive('\n') {
+        if let Some(name) = line.strip_prefix("--- module: ") {
+            modules.push((name.trim().to_string(), String::new()));
+        } else if let Some((_, text)) = modules.last_mut() {
+            text.push_str(line);
+        } else {
+            main.push_str(line);
+        }
+    }
+    (main, modules)
+}
+
+// require as Roblox's works for a ModuleScript: the module runs once, the first time it's
+// required, and has to return exactly one value that isn't nil, which every require after gets
+// back. A module that requires itself on the way errors. In Luau, so its errors are plain strings
+// as Roblox's are (an error out of a Rust function carries a traceback)
+const REQUIRE: &str = r#"
+local load = ...
+local cache, loading = {}, {}
+return function(name)
+	local value = cache[name]
+	if value ~= nil then
+		return value
+	end
+	if loading[name] then
+		error(`Requested module '{name}' was required recursively`, 2)
+	end
+	local f = load(name)
+	if f == nil then
+		error(`module '{name}' not found`, 2)
+	end
+	loading[name] = true
+	local ok, results = pcall(function()
+		return table.pack(f())
+	end)
+	loading[name] = nil
+	if not ok then
+		error(results, 0)
+	end
+	if results.n ~= 1 or results[1] == nil then
+		error(`Module code did not return exactly one value ({name})`, 2)
+	end
+	cache[name] = results[1]
+	return results[1]
+end
+"#;
+
+fn module_require(lua: &Lua, modules: Vec<(String, Vec<u8>)>) -> mlua::Result<mlua::Function> {
+    static CODE: std::sync::OnceLock<Vec<u8>> = std::sync::OnceLock::new();
+    let code = CODE.get_or_init(|| compile(REQUIRE, Profile::new(1, 1)).expect("require compiles"));
+    let load = lua.create_function(move |lua, name: String| match modules.iter().find(|(n, _)| *n == name) {
+        Some((_, code)) => lua.load(&code[..]).set_mode(ChunkMode::Binary).set_name(format!("=prog.{name}")).into_function().map(Some),
+        None => Ok(None),
+    })?;
+    lua.load(&code[..]).set_mode(ChunkMode::Binary).set_name("=require").call::<mlua::Function>(load)
+}
+
 // Runs bytecode in a fresh VM. print is captured, and anything that differs between two
 // faithful compilations of the same program (line numbers in error positions, heap
 // addresses) is normalized away.
@@ -548,6 +626,10 @@ pub fn run_env(bytecode: &[u8], library: Option<&Library>, watch: Extra) -> Obse
     };
     let result = match library {
         None => (|| {
+            let modules = MODULES.with(|m| m.borrow().clone());
+            if !modules.is_empty() {
+                lua.globals().set("require", module_require(&lua, modules)?)?;
+            }
             let main = observe(lua.load(bytecode).set_mode(ChunkMode::Binary).set_name("=prog").into_function()?)?;
             returned = finish(run.call::<MultiValue>(main)?)?;
             Ok(())
@@ -813,11 +895,14 @@ pub fn normalize_lines(text: &str, addresses: &mut HashMap<String, usize>, keep_
                 continue;
             }
         }
-        if !keep_lines && text[i..].starts_with("prog:") {
-            let digits = bytes[i + 5..].iter().take_while(|b| b.is_ascii_digit()).count();
-            if digits > 0 && bytes.get(i + 5 + digits) == Some(&b':') {
-                out.push_str("prog:?:");
-                i += 6 + digits;
+        // prog, or a module graph's prog.<module>
+        if !keep_lines && text[i..].starts_with("prog") {
+            let name = 4 + bytes[i + 4..].iter().take_while(|b| b.is_ascii_alphanumeric() || **b == b'_' || **b == b'.').count();
+            let digits = if bytes.get(i + name) == Some(&b':') { bytes[i + name + 1..].iter().take_while(|b| b.is_ascii_digit()).count() } else { 0 };
+            if digits > 0 && bytes.get(i + name + 1 + digits) == Some(&b':') {
+                out.push_str(&text[i..i + name]);
+                out.push_str(":?:");
+                i += name + 2 + digits;
                 continue;
             }
         }
