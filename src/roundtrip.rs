@@ -79,6 +79,17 @@ pub fn check_with(source: &str, library: Option<&Library>, profile: Profile, dec
         Ok(b) => b,
         Err(e) => return Verdict::new(Kind::Unusable, format!("input doesn't compile: {e}")),
     };
+    // the malformed tier: nothing right can come back from broken bytecode, so only how the
+    // decompiler ends is graded. Ending on its own passes (a refusal or any output), a crash or
+    // a timeout doesn't
+    if profile.extra.broken > 0 {
+        let broken = crate::malformed::apply(&bytecode, profile.extra.broken);
+        return match decompiler.decompile(&broken).0 {
+            Ok(output) => Verdict { output: Some(output), ..Verdict::new(Kind::Pass, "ended with output") },
+            Err(e) if e.starts_with("unsupported") => Verdict::new(Kind::Pass, format!("refused: {e}")),
+            Err(e) => Verdict::new(Kind::DecompileFailed, e),
+        };
+    }
     let want = luau::run_env(&bytecode, library, profile.extra);
     if want.ending == Ending::TimedOut {
         return Verdict::new(Kind::Unusable, "input exhausts the step budget");

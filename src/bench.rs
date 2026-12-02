@@ -54,11 +54,15 @@ pub enum Tier {
     Observed,
     /// Quick's programs obfuscated as source, then their bytecode rewritten at x6 or x7
     Nightmare,
+    /// Quick's programs with their bytecode broken on purpose (see malformed.rs), one way per
+    /// profile: a decompiler passes when it ends on its own, refusing or not, and fails when it
+    /// crashes or hangs
+    Malformed,
 }
 
 impl Tier {
     fn from_name(name: &str) -> Option<Tier> {
-        [Tier::Quick, Tier::Full, Tier::HardQuick, Tier::HardFull, Tier::Obfuscated, Tier::Observed, Tier::Nightmare].into_iter().find(|t| t.name() == name)
+        [Tier::Quick, Tier::Full, Tier::HardQuick, Tier::HardFull, Tier::Obfuscated, Tier::Observed, Tier::Nightmare, Tier::Malformed].into_iter().find(|t| t.name() == name)
     }
 
     fn name(self) -> &'static str {
@@ -70,6 +74,7 @@ impl Tier {
             Tier::Obfuscated => "obfuscated",
             Tier::Observed => "observed",
             Tier::Nightmare => "nightmare",
+            Tier::Malformed => "malformed",
         }
     }
 
@@ -82,7 +87,7 @@ impl Tier {
     // how many generated programs and mutants the tier keeps
     fn size(self) -> usize {
         match self {
-            Tier::Quick | Tier::HardQuick | Tier::Obfuscated | Tier::Observed | Tier::Nightmare => 50,
+            Tier::Quick | Tier::HardQuick | Tier::Obfuscated | Tier::Observed | Tier::Nightmare | Tier::Malformed => 50,
             Tier::Full | Tier::HardFull => 1000,
         }
     }
@@ -117,6 +122,7 @@ pub fn profiles(tier: Tier) -> Vec<Profile> {
             .zip([(1, 7), (4, 6), (3, 7), (2, 6), (3, 6), (4, 7)])
             .map(|(p, (o, x))| Profile { extra: Extra { obfuscate: o, transform: x, ..p.extra }, ..*p })
             .collect(),
+        Tier::Malformed => Profile::ALL.iter().zip(1..).map(|(p, b)| Profile { extra: Extra { broken: b, ..p.extra }, ..*p }).collect(),
     }
 }
 
@@ -364,7 +370,7 @@ fn sections(tier: Tier) -> Vec<Section> {
 
     // the limits programs are hundreds of kilobytes of source: the obfuscators would make them
     // tens of megabytes, so the obfuscated tier leaves them out
-    let limits = if matches!(tier, Tier::Obfuscated | Tier::Nightmare) {
+    let limits = if matches!(tier, Tier::Obfuscated | Tier::Nightmare | Tier::Malformed) {
         Vec::new()
     } else {
         crate::limits::programs()
@@ -456,6 +462,9 @@ fn fingerprint(tier: Tier, sections: &[Section]) -> String {
     }
     if matches!(tier, Tier::Obfuscated | Tier::Nightmare) {
         feed(crate::obfuscate::VERSION);
+    }
+    if tier == Tier::Malformed {
+        feed(crate::malformed::VERSION);
     }
     if tier == Tier::Observed {
         feed(crate::luau::OBSERVED_VERSION);
@@ -703,7 +712,7 @@ pub fn run(specs: &[String], tier: Tier, versions: &[String], options: &[String]
                 let program = &sections[s].programs[p];
                 // (a program's own compiler options, and the tier's transform level)
                 let base = tier_profiles[q];
-                let profile = Profile { extra: Extra { transform: base.extra.transform, obfuscate: base.extra.obfuscate, env: base.extra.env, lines: base.extra.lines, ..program.extra }, ..base };
+                let profile = Profile { extra: Extra { transform: base.extra.transform, obfuscate: base.extra.obfuscate, env: base.extra.env, lines: base.extra.lines, broken: base.extra.broken, ..program.extra }, ..base };
                 let mut verdict = roundtrip::check_with(&program.source, program.library.as_ref(), profile, decompiler, twice);
                 let (kind, detail, quality, calls, stable) = (verdict.kind, std::mem::take(&mut verdict.detail), verdict.quality.take(), verdict.calls.take(), verdict.stable.take());
                 // without --reduce the verdict in hand is the entry; with it, only the failures that
@@ -819,7 +828,7 @@ pub fn run(specs: &[String], tier: Tier, versions: &[String], options: &[String]
                     e.unwrap_or_else(|| {
                         let program = &sections[s].programs[p];
                         let base = tier_profiles[q];
-                        let profile = Profile { extra: Extra { transform: base.extra.transform, obfuscate: base.extra.obfuscate, env: base.extra.env, lines: base.extra.lines, ..program.extra }, ..base };
+                        let profile = Profile { extra: Extra { transform: base.extra.transform, obfuscate: base.extra.obfuscate, env: base.extra.env, lines: base.extra.lines, broken: base.extra.broken, ..program.extra }, ..base };
                         let verdict = roundtrip::check(&program.source, program.library.as_ref(), profile, decompiler);
                         let shrink = verdict.kind.is_failure();
                         gallery::entry(sections[s].id, &program.name, &program.source, program.library.as_ref(), profile, decompiler, verdict, shrink)
@@ -1003,7 +1012,7 @@ pub fn backfill(result: &Path, spec: &str, reduce: bool) -> ExitCode {
         .map(|&(s, p, q, recorded)| {
             let program = &sections[s].programs[p];
             let base = tier_profiles[q];
-            let profile = Profile { extra: Extra { transform: base.extra.transform, obfuscate: base.extra.obfuscate, env: base.extra.env, lines: base.extra.lines, ..program.extra }, ..base };
+            let profile = Profile { extra: Extra { transform: base.extra.transform, obfuscate: base.extra.obfuscate, env: base.extra.env, lines: base.extra.lines, broken: base.extra.broken, ..program.extra }, ..base };
             let verdict = roundtrip::check(&program.source, program.library.as_ref(), profile, &decompiler);
             let differs = verdict.kind != recorded;
             let shrink = reduce && verdict.kind.is_failure();

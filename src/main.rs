@@ -7,6 +7,7 @@ mod generator;
 mod lex;
 mod limits;
 mod luau;
+mod malformed;
 mod mutate;
 mod obfuscate;
 mod quality;
@@ -681,7 +682,7 @@ fn run(common: &Common, cases: Vec<Case>, reduce: bool, generator_version: &str)
     let decompiler_count = decompilers.len();
     let jobs = cases
         .iter()
-        .flat_map(|case| profiles.iter().flat_map(move |p| (0..decompiler_count).map(move |d| (case, Profile { extra: Extra { transform: p.extra.transform, obfuscate: p.extra.obfuscate, env: p.extra.env, lines: p.extra.lines, ..case.extra }, ..*p }, d))))
+        .flat_map(|case| profiles.iter().flat_map(move |p| (0..decompiler_count).map(move |d| (case, Profile { extra: Extra { transform: p.extra.transform, obfuscate: p.extra.obfuscate, env: p.extra.env, lines: p.extra.lines, broken: p.extra.broken, ..case.extra }, ..*p }, d))))
         .collect::<Vec<_>>();
     let started = std::time::Instant::now();
     let results = jobs
