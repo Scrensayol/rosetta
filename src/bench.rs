@@ -49,9 +49,12 @@ pub enum Tier {
     /// four levels: scored on its own
     Obfuscated,
     /// Quick's programs run in an environment that logs every global and library field they
-    /// touch, with error lines kept: a decompile has to read and write the same globals in the
-    /// same order and error on the same lines
+    /// touch: a decompile has to read and write the same globals in the same order
     Observed,
+    /// Quick's programs with line numbers kept in error messages: a decompile has to error on
+    /// the same lines, so every statement has to come back on its own line. A badge of its own,
+    /// apart from observed, since output laid out to read well can't pass it
+    LineExact,
     /// Quick's programs obfuscated as source, then their bytecode rewritten at x6 or x7
     Nightmare,
     /// Quick's programs with their bytecode broken on purpose (see malformed.rs), one way per
@@ -70,7 +73,7 @@ pub enum Tier {
 
 impl Tier {
     fn from_name(name: &str) -> Option<Tier> {
-        [Tier::Quick, Tier::Full, Tier::HardQuick, Tier::HardFull, Tier::Obfuscated, Tier::Observed, Tier::Nightmare, Tier::Malformed, Tier::Typed, Tier::Matrix, Tier::Readable].into_iter().find(|t| t.name() == name)
+        [Tier::Quick, Tier::Full, Tier::HardQuick, Tier::HardFull, Tier::Obfuscated, Tier::Observed, Tier::LineExact, Tier::Nightmare, Tier::Malformed, Tier::Typed, Tier::Matrix, Tier::Readable].into_iter().find(|t| t.name() == name)
     }
 
     fn name(self) -> &'static str {
@@ -81,6 +84,7 @@ impl Tier {
             Tier::HardFull => "hard-full",
             Tier::Obfuscated => "obfuscated",
             Tier::Observed => "observed",
+            Tier::LineExact => "line-exact",
             Tier::Nightmare => "nightmare",
             Tier::Malformed => "malformed",
             Tier::Typed => "typed",
@@ -92,13 +96,13 @@ impl Tier {
     // whether every pass is decompiled a second time (see roundtrip::check_with): the tiers of
     // about 900 round trips, not the ones of 12,000
     fn twice(self) -> bool {
-        matches!(self, Tier::Quick | Tier::HardQuick | Tier::Obfuscated | Tier::Observed | Tier::Nightmare | Tier::Typed | Tier::Matrix | Tier::Readable)
+        matches!(self, Tier::Quick | Tier::HardQuick | Tier::Obfuscated | Tier::Observed | Tier::LineExact | Tier::Nightmare | Tier::Typed | Tier::Matrix | Tier::Readable)
     }
 
     // how many generated programs and mutants the tier keeps
     fn size(self) -> usize {
         match self {
-            Tier::Quick | Tier::HardQuick | Tier::Obfuscated | Tier::Observed | Tier::Nightmare | Tier::Malformed | Tier::Typed | Tier::Matrix | Tier::Readable => 50,
+            Tier::Quick | Tier::HardQuick | Tier::Obfuscated | Tier::Observed | Tier::LineExact | Tier::Nightmare | Tier::Malformed | Tier::Typed | Tier::Matrix | Tier::Readable => 50,
             Tier::Full | Tier::HardFull => 1000,
         }
     }
@@ -125,8 +129,10 @@ pub fn profiles(tier: Tier) -> Vec<Profile> {
             .zip([1, 4, 3, 2, 3, 4])
             .map(|(p, o)| Profile { extra: Extra { obfuscate: o, ..p.extra }, ..*p })
             .collect(),
-        // every global and library field logged (e2), and error lines kept (l1)
-        Tier::Observed => Profile::ALL.iter().map(|p| Profile { extra: Extra { env: 2, lines: 1, ..p.extra }, ..*p }).collect(),
+        // every global and library field logged (e2). Error lines were kept here too until
+        // rosetta-6 shipped; they're line-exact's now
+        Tier::Observed => Profile::ALL.iter().map(|p| Profile { extra: Extra { env: 2, ..p.extra }, ..*p }).collect(),
+        Tier::LineExact => Profile::ALL.iter().map(|p| Profile { extra: Extra { lines: 1, ..p.extra }, ..*p }).collect(),
         // obfuscated, then rewritten: every obfuscation level and both top transform levels
         Tier::Nightmare => Profile::ALL
             .iter()

@@ -106,7 +106,8 @@ cargo build --release
 | full | the cases, limits programs, libraries, gauntlet, 1000 generated programs and 1000 mutants | 12,666 |
 | hard-quick / hard-full | the same programs with their bytecode rewritten first | 1,266 / 12,666 |
 | obfuscated | quick's programs but the limits ones, obfuscated as source first | 1,230 |
-| observed | quick's programs in an environment that logs every global they touch, with error lines kept | 1,266 |
+| observed | quick's programs in an environment that logs every global they touch | 1,266 |
+| line-exact | quick's programs with line numbers kept in error messages | 1,266 |
 | nightmare | quick's programs but the limits ones, obfuscated as source and then rewritten at x6 or x7 | 1,230 |
 | malformed | quick's programs but the limits ones, with their bytecode broken on purpose | 1,230 |
 | typed | the cases and libraries that have types, compiled with type information | 204 |
@@ -206,12 +207,19 @@ like its own tier's.
 
 Printing the same thing isn't all a program does. The observed tier runs each program in an
 environment that logs every global and library field it reads or writes, in order
-(`[env] get print`), and keeps line numbers in error messages (`+e2+l1`). The output has to
-touch the same globals in the same order and fail on the same lines: a decompiler that hoists a
-global read, drops one it thinks is unused, or adds a `math.sqrt` that wasn't there fails. Since
-Luau's compiler folds builtins it knows (`type("x")`) only when nothing could have changed them,
-this tier compiles with every builtin turned off, so what's folded doesn't depend on the source's
-shape.
+(`[env] get print`, `+e2`). The output has to touch the same globals in the same order: a
+decompiler that hoists a global read, drops one it thinks is unused, or adds a `math.sqrt` that
+wasn't there fails. Since Luau's compiler folds builtins it knows (`type("x")`) only when nothing
+could have changed them, this tier compiles with every builtin turned off, so what's folded
+doesn't depend on the source's shape. Error messages are compared without their line numbers.
+
+### The line-exact tier
+
+A program can read its own error messages, line numbers and all (`prog:12: attempt to index
+nil`). The line-exact tier keeps them (`+l1`), so a pass has to put every statement back on the
+line it came from. Output laid out to read well can't do that, and the readable tier rewards
+exactly that layout, so line-exact is a badge of its own: it doesn't count toward observed or
+anything else. Until rosetta-6 shipped, observed kept line numbers too.
 
 ### The malformed tier
 

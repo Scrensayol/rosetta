@@ -13,7 +13,7 @@ const shortDate = s => s ? new Date(s).toLocaleDateString(undefined, { year: "nu
 const resultHref = r => `result?r=${encodeURIComponent(r.file.replace(/\.json$/, ""))}`;
 // a suite by name: each tier of one has its own hash; an archived result sits in a folder named after its suite
 const suiteOf = (r, index) => r.archived ? r.file.split("/")[0] : index.suites[r.hash]?.name || r.hash;
-const TIER_ORDER = ["quick", "full", "hard-quick", "hard-full", "obfuscated", "observed", "nightmare", "malformed"];
+const TIER_ORDER = ["quick", "full", "hard-quick", "hard-full", "obfuscated", "observed", "line-exact", "nightmare", "malformed"];
 const tierRank = t => TIER_ORDER.includes(t) ? TIER_ORDER.indexOf(t) : TIER_ORDER.length;
 // a logo is a file in assets/logos/, shown as an image (an svg there can't run anything)
 const localLogo = p => /^assets\/logos\/[\w.-]+\.(svg|png)$/.test(p || "") ? p : null;
