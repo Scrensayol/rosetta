@@ -3,7 +3,8 @@
 
   announce.py scores BEFORE AFTER   official results that are new or changed between two commits
                                     (site/results/index.json), for the score-updates channel
-  announce.py suite BEFORE AFTER    a new suite name or changed hand-written cases, for the
+  announce.py suite BEFORE AFTER    a new suite name, changed hand-written cases, or changed tier
+                                    rules (tiers, their profiles, a *VERSION constant), for the
                                     benchmark-updates channel
   announce.py message TEXT          a message written by hand (the workflow's manual run)
 
@@ -139,6 +140,59 @@ def about(text):
     return text if len(text) <= 300 else text[:297] + "..."
 
 
+TIER_RE = re.compile(r'Tier::(\w+) => "([a-z-]+)",')
+VERSION_RE = re.compile(r'pub const (\w*VERSION): &str = "([^"]*)";')
+
+
+# bench.rs's constants that pick programs for every tier
+PROGRAMS_RE = re.compile(r"^(?:pub )?const (LUAU|MUTATION_SEED|FUZZ_START|FULL|GAUNTLET)\b[^=]*=(.*?);$", re.M | re.S)
+ARM_RE = re.compile(r"^(Tier::\w+(?: \| Tier::\w+)*) =>")
+
+
+def rules(commit):
+    """What decides a tier's programs and grading besides the cases: its name, the profiles it
+    runs at (its arm of bench.rs's profiles(), comments left out), and every *VERSION constant,
+    which is bumped when a tier's generator, transform or check changes."""
+    bench = show(commit, "src/bench.rs") or ""
+    names = dict(TIER_RE.findall(bench))
+    start = bench.find("pub fn profiles(")
+    end = bench.find("\n}\n", start)
+    profiles, arm = {}, []
+    for line in (bench[start:end] if start >= 0 else "").splitlines():
+        line = line.strip()
+        if not line or line.startswith("//"):
+            continue
+        m = ARM_RE.match(line)
+        if m:
+            arm = []
+            for variant in m.group(1).split(" | "):
+                profiles[names.get(variant.removeprefix("Tier::"), variant)] = arm
+        arm.append(line)
+    versions = {}
+    for path in git("ls-tree", "-r", "--name-only", commit, "--", "src/").stdout.split():
+        if path.endswith(".rs"):
+            for name, value in VERSION_RE.findall(show(commit, path) or ""):
+                versions[f"{os.path.splitext(os.path.basename(path))[0]}::{name}"] = value
+    for name, value in PROGRAMS_RE.findall(bench):
+        versions[f"bench::{name}"] = " ".join(value.split())
+    return set(names.values()), profiles, versions
+
+
+def rule_changes(before, after):
+    old_tiers, old_profiles, old_versions = rules(before)
+    new_tiers, new_profiles, new_versions = rules(after)
+    lines = [f"new tier: **{t}**" for t in sorted(new_tiers - old_tiers)]
+    lines += [f"tier gone: {t}" for t in sorted(old_tiers - new_tiers)]
+    changed = sorted(t for t in old_tiers & new_tiers if old_profiles.get(t) != new_profiles.get(t))
+    if changed:
+        lines.append(f"profiles changed: {', '.join(changed)}")
+    for k in sorted(set(old_versions) | set(new_versions)):
+        if old_versions.get(k) != new_versions.get(k):
+            old, new = old_versions.get(k, "-"), new_versions.get(k, "-")
+            lines.append(f"`{k}` changed" if len(old) + len(new) > 120 else f"`{k}`: {old} → {new}")
+    return lines
+
+
 def suite(before, after):
     old_name = SUITE_RE.search(show(before, "src/bench.rs") or "")
     new_name = SUITE_RE.search(show(after, "src/bench.rs") or "")
@@ -155,7 +209,8 @@ def suite(before, after):
             removed.append(name)
         else:
             modified.append(name)
-    if old_name == new_name and not (added or removed or modified):
+    changed_rules = rule_changes(before, after)
+    if old_name == new_name and not (added or removed or modified or changed_rules):
         print("the suite didn't change")
         return []
 
@@ -174,6 +229,8 @@ def suite(before, after):
         fields.append({"name": "changed cases", "value": ", ".join(modified)[:1024]})
     if removed:
         fields.append({"name": "removed cases", "value": ", ".join(removed)[:1024]})
+    if changed_rules and old_name == new_name:
+        fields.append({"name": "tier rules", "value": "\n".join(changed_rules)[:1024]})
     log = git("log", "--format=%s", f"{before}..{after}", "--", "cases/", "src/").stdout.strip()
     if log:
         fields.append({"name": "changes", "value": "\n".join(f"- {l}" for l in log.splitlines()[:12])[:1024]})
@@ -184,9 +241,15 @@ def suite(before, after):
             f"it replaces {old_name}. scores on different suites ran different programs, so they don't compare: "
             f"official reruns on {new_name} go to the score updates channel as they land."
         )
-    else:
+    elif added or removed or modified:
         title = f"suite {new_name}: the cases changed"
         description = "the hand-written cases changed without a new suite name."
+    else:
+        title = f"suite {new_name}: tier rules changed"
+        description = (
+            "what a tier runs or how it grades changed without a new suite name: "
+            "results from before belong to the tier's old fingerprint, so rerun those tiers to get back on the board."
+        )
     return [{
         "content": f"**{title}**",
         "embeds": [{

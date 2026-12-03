@@ -1,5 +1,5 @@
-# Posts benchmark news to Discord: a new suite name or changed hand-written cases on a push to
-# main, or a message written by hand from the Actions tab (general updates by default: the site
+# Posts benchmark news to Discord: a new suite name, changed hand-written cases, or changed tier
+# rules on a push to main, or a message written by hand from the Actions tab (general updates by default: the site
 # and anything else that isn't a suite or a score). Score updates are posted by pages.yml,
 # after the site that the links point to has deployed.
 name: announce
@@ -7,7 +7,7 @@ name: announce
 on:
   push:
     branches: [main]
-    paths: ["cases/**", "src/bench.rs"]
+    paths: ["cases/**", "src/**"]
   workflow_dispatch:
     inputs:
       message:
