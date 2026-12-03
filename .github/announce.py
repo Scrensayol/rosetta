@@ -6,6 +6,8 @@
   announce.py suite BEFORE AFTER    a new suite name, changed hand-written cases, or changed tier
                                     rules (tiers, their profiles, a *VERSION constant), for the
                                     benchmark-updates channel
+  announce.py site BEFORE AFTER     what changed on the website (site/, not its results), for the
+                                    general-updates channel
   announce.py message TEXT          a message written by hand (the workflow's manual run)
 
 The webhook URL comes from DISCORD_WEBHOOK. Without one (a fork, or a local run) the payload is
@@ -263,6 +265,44 @@ def suite(before, after):
     }]
 
 
+def site(before, after):
+    """One post for the commits that changed the website itself: each one's subject, and the
+    "- " lines of its message as the details. Results are left out, the scores channel has them."""
+    log = git("log", "--reverse", "--format=%h%x00%s%x00%b%x01", f"{before}..{after}", "--",
+              "site/", ":(exclude)site/results/").stdout
+    commits = [c.strip("\n").split("\0") for c in log.split("\x01") if c.strip()]
+    if not commits:
+        print("the site didn't change")
+        return []
+    parts = []
+    for short, subject, body in commits:
+        # a commit's own bullet points, joined back up where they wrapped
+        bullets, cur = [], None
+        for line in body.splitlines():
+            if line.startswith("- "):
+                cur = line[2:].strip()
+                bullets.append(cur)
+            elif cur is not None and line.startswith("  ") and line.strip():
+                bullets[-1] += " " + line.strip()
+            else:
+                cur = None
+        subject = re.sub(r"^site:\s*", "", subject)
+        parts.append(f"**{subject}** [`{short}`]({REPO}/commit/{short})" + "".join(f"\n- {b}" for b in bullets))
+    description = "\n\n".join(parts)
+    if len(description) > 4000:
+        description = description[:3990].rsplit("\n", 1)[0] + "\n…"
+    return [{
+        "content": "**site update**",
+        "embeds": [{
+            "title": "rosetta.wtf",
+            "url": SITE,
+            "color": ACCENT,
+            "description": description,
+            "footer": {"text": f"{len(commits)} change{'s' if len(commits) != 1 else ''} · {after[:7]}"},
+        }],
+    }]
+
+
 def send(payloads, dry):
     url = os.environ.get("DISCORD_WEBHOOK", "").strip()
     for p in payloads:
@@ -290,14 +330,14 @@ def main():
     if len(args) == 2 and args[0] == "message":
         send([{"content": args[1][:2000]}], dry)
         return
-    if len(args) != 3 or args[0] not in ("scores", "suite"):
+    if len(args) != 3 or args[0] not in ("scores", "suite", "site"):
         sys.exit(__doc__)
     kind, before, after = args
     if not usable(before) or not usable(after):
         print(f"no usable range {before}..{after} (a new branch or a rewritten history): nothing to compare")
         return
     before, after = (git("rev-parse", c).stdout.strip() for c in (before, after))
-    send((scores if kind == "scores" else suite)(before, after), dry)
+    send({"scores": scores, "suite": suite, "site": site}[kind](before, after), dry)
 
 
 if __name__ == "__main__":
