@@ -5,7 +5,17 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>rosetta · a standard for luau decompilers</title>
 <meta name="description" content="Rosetta grades Luau decompilers by round trip: compile, decompile, recompile, and check the program still does the same thing.">
-<meta name="theme-color" content="#1b1720">
+<meta name="theme-color" content="#ff8ab4">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="rosetta">
+<meta property="og:title" content="rosetta · a standard for luau decompilers">
+<meta property="og:description" content="Rosetta grades Luau decompilers by round trip: compile, decompile, recompile, and check the program still does the same thing.">
+<meta property="og:url" content="https://rosetta.wtf/">
+<meta property="og:image" content="https://rosetta.wtf/assets/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="rosetta: every decompiler says it's accurate. rosetta checks.">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -22,7 +32,7 @@
 			<h1 class="rise" style="--i:0">every decompiler says it's accurate. <b>rosetta checks.</b></h1>
 			<p class="rise" style="--i:2">rosetta compiles a program, hands the bytecode to a decompiler, recompiles what comes back and runs both. if the output doesn't print exactly what the original printed, it's wrong, whatever it looks like.</p>
 			<div class="actions rise" style="--i:4">
-				<a class="btn accent" href="#leaderboard"><svg viewBox="0 0 24 24"><path d="M3 13h4v8H3zm7-10h4v18h-4zm7 6h4v12h-4z"/></svg>leaderboard</a>
+				<a class="btn accent" href="leaderboard"><svg viewBox="0 0 24 24"><path d="M3 13h4v8H3zm7-10h4v18h-4zm7 6h4v12h-4z"/></svg>leaderboard</a>
 				<a class="btn" href="result"><svg viewBox="0 0 24 24"><path d="M11 15V6.8L7.4 10.4 6 9l6-6 6 6-1.4 1.4L13 6.8V15zm-7 3h16v3H4z"/></svg>view a result</a>
 				<a class="btn" href="https://github.com/Scrensayol/rosetta" target="_blank" rel="noopener"><svg viewBox="0 0 24 24"><path d="M6 2h9l5 5v13a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zm8 1.5V8h4.5zM8 12v2h8v-2zm0 4v2h8v-2z"/></svg>documentation</a>
 				<a class="btn" href="https://discord.gg/7qE27wRwnd" target="_blank" rel="noopener"><svg viewBox="0 0 24 24"><path d="M20.317 4.37a19.79 19.79 0 0 0-4.885-1.515.074.074 0 0 0-.079.037c-.21.375-.444.865-.608 1.25a18.27 18.27 0 0 0-5.487 0 12.64 12.64 0 0 0-.617-1.25.077.077 0 0 0-.079-.037A19.74 19.74 0 0 0 3.677 4.37a.07.07 0 0 0-.032.027C.533 9.046-.32 13.58.099 18.057a.082.082 0 0 0 .031.057 19.9 19.9 0 0 0 5.993 3.03.078.078 0 0 0 .084-.028c.462-.63.874-1.295 1.226-1.994a.076.076 0 0 0-.041-.106 13.1 13.1 0 0 1-1.872-.892.077.077 0 0 1-.008-.128c.126-.094.252-.192.372-.292a.074.074 0 0 1 .078-.01c3.928 1.793 8.18 1.793 12.062 0a.074.074 0 0 1 .078.01c.12.098.246.198.373.292a.077.077 0 0 1-.006.127 12.3 12.3 0 0 1-1.873.892.077.077 0 0 0-.041.107c.36.698.772 1.362 1.225 1.993a.076.076 0 0 0 .084.028 19.84 19.84 0 0 0 6.002-3.03.077.077 0 0 0 .032-.054c.5-5.177-.838-9.674-3.549-13.66a.061.061 0 0 0-.031-.03zM8.02 15.33c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.956-2.419 2.157-2.419 1.21 0 2.176 1.095 2.157 2.42 0 1.333-.956 2.418-2.157 2.418zm7.975 0c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.955-2.419 2.157-2.419 1.21 0 2.176 1.095 2.157 2.42 0 1.333-.946 2.418-2.157 2.418z"/></svg>discord</a>
@@ -54,27 +64,15 @@
 	</div>
 </section>
 
-<section class="band" id="leaderboard">
+<section class="band" id="top">
 	<div class="wrap">
-		<h2>leaderboard</h2>
-		<p class="lede">official runs of the same suite on the same bytes. wrong output is the number that matters most: a refusal tells you it can't, a wrong answer doesn't.</p>
-		<div class="board" id="board"></div>
-	</div>
-</section>
-
-<section class="band alt" id="heatmap">
-	<div class="wrap">
-		<h2>where they break</h2>
-		<p class="lede">every hand-written case and library, for the suite and tier the leaderboard shows: one bar per profile, hardest tests first. faint pink passed, red is wrong, grey refused.</p>
-		<div class="board heat" id="heat"></div>
-	</div>
-</section>
-
-<section class="band" id="history">
-	<div class="wrap">
-		<h2>over the suites</h2>
-		<p class="lede">each decompiler's score in every suite it ran, on the tier the leaderboard shows. every suite is harder than the one before, so a drop means the suite caught up with it, not that it got worse.</p>
-		<div class="board" id="hist"></div>
+		<h2>top of the board</h2>
+		<p class="lede" id="podium-note">official runs of the same suite on the same bytes.</p>
+		<div class="podium" id="podium"></div>
+		<div class="actions center">
+			<a class="btn accent" href="leaderboard"><svg viewBox="0 0 24 24"><path d="M3 13h4v8H3zm7-10h4v18h-4zm7 6h4v12h-4z"/></svg>full leaderboard</a>
+			<a class="btn" href="decompilers"><svg viewBox="0 0 24 24"><path d="M3 3h8v8H3zm2 2v4h4V5zm8-2h8v8h-8zm2 2v4h4V5zM3 13h8v8H3zm2 2v4h4v-4zm8-2h8v8h-8zm2 2v4h4v-4z"/></svg>every decompiler</a>
+		</div>
 	</div>
 </section>
 
@@ -98,7 +96,7 @@
 	</div>
 </section>
 
-<footer>rosetta is mit licensed · suite <span class="keep suite-name">rosetta-3</span> · <a href="https://github.com/Scrensayol/rosetta">github</a> · <a href="https://discord.gg/7qE27wRwnd">discord</a></footer>
+<footer>rosetta is mit licensed · <span class="suite-line" hidden>suite <span class="keep suite-name"></span> · </span><a href="https://github.com/Scrensayol/rosetta">github</a> · <a href="https://discord.gg/7qE27wRwnd">discord</a></footer>
 <script src="assets/common.js"></script>
 <script src="assets/home.js"></script>
 </body>

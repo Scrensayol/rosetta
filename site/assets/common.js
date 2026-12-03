@@ -36,6 +36,9 @@ const ICON = {
 	discord: '<path d="M20.317 4.37a19.79 19.79 0 0 0-4.885-1.515.074.074 0 0 0-.079.037c-.21.375-.444.865-.608 1.25a18.27 18.27 0 0 0-5.487 0 12.64 12.64 0 0 0-.617-1.25.077.077 0 0 0-.079-.037A19.74 19.74 0 0 0 3.677 4.37a.07.07 0 0 0-.032.027C.533 9.046-.32 13.58.099 18.057a.082.082 0 0 0 .031.057 19.9 19.9 0 0 0 5.993 3.03.078.078 0 0 0 .084-.028c.462-.63.874-1.295 1.226-1.994a.076.076 0 0 0-.041-.106 13.1 13.1 0 0 1-1.872-.892.077.077 0 0 1-.008-.128c.126-.094.252-.192.372-.292a.074.074 0 0 1 .078-.01c3.928 1.793 8.18 1.793 12.062 0a.074.074 0 0 1 .078.01c.12.098.246.198.373.292a.077.077 0 0 1-.006.127 12.3 12.3 0 0 1-1.873.892.077.077 0 0 0-.041.107c.36.698.772 1.362 1.225 1.993a.076.076 0 0 0 .084.028 19.84 19.84 0 0 0 6.002-3.03.077.077 0 0 0 .032-.054c.5-5.177-.838-9.674-3.549-13.66a.061.061 0 0 0-.031-.03zM8.02 15.33c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.956-2.419 2.157-2.419 1.21 0 2.176 1.095 2.157 2.42 0 1.333-.956 2.418-2.157 2.418zm7.975 0c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.955-2.419 2.157-2.419 1.21 0 2.176 1.095 2.157 2.42 0 1.333-.946 2.418-2.157 2.418z"/>',
 	archive: '<path d="M3 3h18v5H3zm1 6h16v12H4zm5 2v2h6v-2z"/>',
 	open: '<path d="M4 4h7v2H6v12h12v-5h2v7H4zm9 0h7v7h-2V7.4l-6.3 6.3-1.4-1.4L16.6 6H13z"/>',
+	board: '<path d="M3 13h4v8H3zm7-10h4v18h-4zm7 6h4v12h-4z"/>',
+	cards: '<path d="M3 3h8v8H3zm2 2v4h4V5zm8-2h8v8h-8zm2 2v4h4V5zM3 13h8v8H3zm2 2v4h4v-4zm8-2h8v8h-8zm2 2v4h4v-4z"/>',
+	arrow: '<path d="M13.2 5.6 14.6 4.2 22.4 12l-7.8 7.8-1.4-1.4 5.4-5.4H2v-2h16.6z"/>',
 };
 
 function icon(name, attrs = "") {
@@ -52,12 +55,21 @@ function nav(here) {
 		<a class="logo" href="./"><span><b>r</b>osetta</span><small>${esc(here)}</small></a>
 		<nav class="nav-links">
 			<a href="./" title="home">${icon("home")}</a>
+			<a href="leaderboard" title="leaderboard">${icon("board")}</a>
+			<a href="decompilers" title="decompilers">${icon("cards")}</a>
 			<a href="result" title="view a result">${icon("result")}</a>
 			<a href="archive" title="older suites">${icon("archive")}</a>
-			<a href="${REPO}#readme" title="docs" target="_blank" rel="noopener">${icon("docs")}</a>
-			<a href="${REPO}" title="github" target="_blank" rel="noopener">${icon("github")}</a>
+			<a class="hide-phone" href="${REPO}#readme" title="docs" target="_blank" rel="noopener">${icon("docs")}</a>
+			<a class="hide-phone" href="${REPO}" title="github" target="_blank" rel="noopener">${icon("github")}</a>
 			<a href="${DISCORD}" title="discord" target="_blank" rel="noopener">${icon("discord")}</a>
 		</nav>`;
+	// the footer names the current suite once the index says which it is, instead of a stale one
+	officialResults().then(index => {
+		const name = suitesOf(index).suites[0];
+		if (!name) return;
+		document.querySelectorAll(".suite-name").forEach(s => (s.textContent = name));
+		document.querySelectorAll(".suite-line").forEach(s => (s.hidden = false));
+	});
 }
 
 // ---- motion ----
@@ -188,7 +200,33 @@ function failures(totals) {
 // results from different suites ran different programs, so a board shows one suite at a time: the
 // home page the newest, the archive page the older ones (kept under results/<suite>/)
 const suiteNumber = name => Number((name || "").match(/(\d+)$/)?.[1] || 0);
-const TIER_ORDER = ["quick", "full", "hard-quick", "hard-full", "obfuscated", "observed", "line-exact", "nightmare", "malformed", "typed", "matrix", "readable"];
+// the tiers, grouped by what they ask of a decompiler
+const TIER_GROUPS = [
+	["core", ["quick", "full"]],
+	["robustness", ["hard-quick", "hard-full", "obfuscated", "nightmare", "malformed"]],
+	["behavior", ["observed", "line-exact", "typed", "matrix", "readable"]],
+];
+const TIER_ORDER = TIER_GROUPS.flatMap(([, tiers]) => tiers);
+const tierGroup = t => TIER_GROUPS.find(([, tiers]) => tiers.includes(t))?.[0] || "other";
+// what each tier asks, under its board
+const TIER_NOTES = {
+	"hard-quick": "the hard tiers rewrite each program's bytecode before the decompiler sees it (same behavior, not the compiler's shapes): robustness, scored apart from quick and full.",
+	"hard-full": "the hard tiers rewrite each program's bytecode before the decompiler sees it (same behavior, not the compiler's shapes): robustness, scored apart from quick and full.",
+	obfuscated: "the obfuscated tier runs each program through an open-source obfuscator (prometheus) first: the decompiled vm has to still work, nobody has to deobfuscate it. scored apart.",
+	observed: "the observed tier runs each program in an environment that logs every global and library field it touches: the output has to read the same globals in the same order. scored apart.",
+	"line-exact": "the line-exact tier keeps line numbers in error messages, so every statement has to come back on its original line (a header comment that shifts every line by the same amount is forgiven). output laid out to read well can't pass it, so it's a badge of its own and counts toward nothing else.",
+	nightmare: "the nightmare tier obfuscates each program, then rewrites its bytecode at x6 or x7. scored apart.",
+	malformed: "the malformed tier breaks the bytecode on purpose: nothing right can come back, so a pass is ending on its own (refusing or not) and a failure is a crash or a hang. web apis can only fail by hanging. scored apart.",
+	typed: "the typed tier compiles the cases and libraries that have types with type information for every function: a pass also has to bring back every parameter and upvalue type. scored apart.",
+	matrix: "the matrix tier compiles each program with an older luau release (bytecode v3 to v6), and what comes back is recompiled with today's compiler. scored apart.",
+	readable: "the readable tier also asks a pass to read like the original: at most 1.5x the tokens, no extra endless loops, no deeper nesting than 2 levels past the original, a similar shape, and (with debug names) 90% of the names back. scored apart.",
+};
+// the tier chips, grouped, and on a phone the same choice as one dropdown
+function tierPicker(tiers, current) {
+	const groups = [...TIER_GROUPS.map(([g, ts]) => [g, ts.filter(t => tiers.includes(t))]), ["other", tiers.filter(t => !TIER_ORDER.includes(t))]].filter(([, ts]) => ts.length);
+	return `<div class="tier-groups">${groups.map(([g, ts]) => `<div class="tier-group"><span class="tg-label">${g}</span><div class="chips">${ts.map(t => `<button class="chip ${t === current ? "on" : ""}" data-tier="${esc(t)}">${esc(t)}</button>`).join("")}</div></div>`).join("")}</div>
+		<label class="tier-select"><span>tier</span><select data-tier-select>${groups.map(([g, ts]) => `<optgroup label="${g}">${ts.map(t => `<option value="${esc(t)}"${t === current ? " selected" : ""}>${esc(t)}</option>`).join("")}</optgroup>`).join("")}</select>${icon("down")}</label>`;
+}
 
 // every suite the index has results for, newest first
 function suitesOf(index) {
@@ -216,7 +254,8 @@ function renderBoard(el, index, state, { suites, suiteOf, archived = false, foot
 	const stale = r => !archived && tier.startsWith("hard") && r.hash !== newest;
 	el.innerHTML = `
 		<div class="board-head"><h3>suite <span class="keep">${esc(state.suite)}</span>${archived ? ' <small class="dim">archived</small>' : ""}</h3>
-			<div class="chips">${suites.length > 1 ? suites.map(s => `<button class="chip ${s === state.suite ? "on" : ""}" data-suite="${esc(s)}">${esc(s)}</button>`).join("") + '<span class="chip-gap"></span>' : ""}${tiers.map(t => `<button class="chip ${t === tier ? "on" : ""}" data-tier="${t}">${t}</button>`).join("")}</div></div>
+			${suites.length > 1 ? `<div class="chips suite-chips">${suites.map(s => `<button class="chip ${s === state.suite ? "on" : ""}" data-suite="${esc(s)}">${esc(s)}</button>`).join("")}</div>` : ""}</div>
+		<div class="board-tiers">${tierPicker(tiers, tier)}</div>
 		${tier.startsWith("hard") ? topLevel(rows) : ""}
 		<table>
 			<thead><tr><th class="rank">#</th><th>decompiler</th><th class="meter">round trips passed</th>
@@ -237,9 +276,10 @@ function renderBoard(el, index, state, { suites, suiteOf, archived = false, foot
 					<td class="num hide-sm dim">${r.web ? "web api" : `${Number(r.seconds).toFixed(1)}s`}</td></tr>`;
 			}).join("") || '<tr><td colspan="7" class="dim" style="padding:18px 14px">no official results yet.</td></tr>'}</tbody>
 		</table>
-		<div class="board-foot">${info ? `${Object.entries(info.sections).map(([k, v]) => `${v.count} ${k}`).join(" · ")} · each at ${info.profiles} profiles. ` : ""}${archived ? "an older suite: its scores don't compare with the current one's. " : ""}${tier.startsWith("hard") ? "the hard tiers rewrite each program's bytecode before the decompiler sees it (same behavior, not the compiler's shapes): robustness, scored apart from quick and full. " : ""}${tier === "obfuscated" ? "the obfuscated tier runs each program through an open-source obfuscator (prometheus) first: the decompiled vm has to still work, nobody has to deobfuscate it. scored apart. " : ""}${tier === "observed" ? "the observed tier runs each program in an environment that logs every global and library field it touches: the output has to read the same globals in the same order. scored apart. " : ""}${tier === "line-exact" ? "the line-exact tier keeps line numbers in error messages, so every statement has to come back on its original line (a header comment that shifts every line by the same amount is forgiven). output laid out to read well can't pass it, so it's a badge of its own and counts toward nothing else. " : ""}${tier === "nightmare" ? "the nightmare tier obfuscates each program, then rewrites its bytecode at x6 or x7. scored apart. " : ""}${tier === "malformed" ? "the malformed tier breaks the bytecode on purpose: nothing right can come back, so a pass is ending on its own (refusing or not) and a failure is a crash or a hang. web apis can only fail by hanging. scored apart. " : ""}${tier === "typed" ? "the typed tier compiles the cases and libraries that have types with type information for every function: a pass also has to bring back every parameter and upvalue type. scored apart. " : ""}${tier === "matrix" ? "the matrix tier compiles each program with an older luau release (bytecode v3 to v6), and what comes back is recompiled with today's compiler. scored apart. " : ""}${tier === "readable" ? "the readable tier also asks a pass to read like the original: at most 1.5x the tokens, no extra endless loops, no deeper nesting than 2 levels past the original, a similar shape, and (with debug names) 90% of the names back. scored apart. " : ""}time is the wall clock for the whole run on one machine; web apis are rate-limited, so theirs measures the network.${typeof foot === "function" ? foot(state) : foot}</div>`;
+		<div class="board-foot">${info ? `${Object.entries(info.sections).map(([k, v]) => `${v.count} ${k}`).join(" · ")} · each at ${info.profiles} profiles. ` : ""}${archived ? "an older suite: its scores don't compare with the current one's. " : ""}${TIER_NOTES[tier] ? TIER_NOTES[tier] + " " : ""}time is the wall clock for the whole run on one machine; web apis are rate-limited, so theirs measures the network.${typeof foot === "function" ? foot(state) : foot}</div>`;
 	el.querySelectorAll("[data-suite]").forEach(b => b.addEventListener("click", () => { state.suite = b.dataset.suite; onChange(); }));
 	el.querySelectorAll("[data-tier]").forEach(b => b.addEventListener("click", () => { state.tier = b.dataset.tier; onChange(); }));
+	el.querySelector("[data-tier-select]")?.addEventListener("change", e => { state.tier = e.target.value; onChange(); });
 	el.querySelectorAll("tr[data-file]").forEach(tr => tr.addEventListener("click", () => (location.href = `result?r=${encodeURIComponent(tr.dataset.file)}`)));
 	animateIn(el);
 	return { rows, info };

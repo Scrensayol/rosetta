@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>rosetta · decompilers</title>
+<meta name="description" content="Every Luau decompiler Rosetta grades: who makes it, how you run it, what it costs, and how it scores.">
+<meta name="theme-color" content="#ff8ab4">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="rosetta">
+<meta property="og:title" content="rosetta · decompilers">
+<meta property="og:description" content="Every Luau decompiler Rosetta grades: who makes it, how you run it, what it costs, and how it scores.">
+<meta property="og:url" content="https://rosetta.wtf/decompilers">
+<meta property="og:image" content="https://rosetta.wtf/assets/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="rosetta: every decompiler says it's accurate. rosetta checks.">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Comfortaa:wght@400;700&family=Noto+Sans:wght@400;600;700&display=swap">
+<link rel="stylesheet" href="assets/rosetta.css">
+</head>
+<body>
+<header class="nav"></header>
+
+<section class="band dc-band">
+	<div class="wrap">
+		<h2>decompilers</h2>
+		<p class="lede">every decompiler rosetta grades: who makes it, how you run it, what it costs, and how it does on the current suite. a card opens its page, with every run it has had.</p>
+		<div class="dc-filter" id="filter"></div>
+		<div class="dc-cards" id="cards"></div>
+		<p class="dc-edit center">something missing or wrong? it all lives in <a href="https://github.com/Scrensayol/rosetta/blob/main/site/decompilers.json" target="_blank" rel="noopener"><code>site/decompilers.json</code></a>: a pull request fixes it.</p>
+	</div>
+</section>
+
+<footer>rosetta is mit licensed · <span class="suite-line" hidden>suite <span class="keep suite-name"></span> · </span><a href="https://github.com/Scrensayol/rosetta">github</a> · <a href="https://discord.gg/7qE27wRwnd">discord</a></footer>
+<script src="assets/common.js"></script>
+<script src="assets/decompilers.js"></script>
+</body>
+</html>

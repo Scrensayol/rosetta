@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>rosetta leaderboard</title>
+<meta name="description" content="Every Luau decompiler on Rosetta's current suite, tier by tier: who passes, who's wrong, and where they break.">
+<meta name="theme-color" content="#ff8ab4">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="rosetta">
+<meta property="og:title" content="rosetta leaderboard">
+<meta property="og:description" content="Every Luau decompiler on Rosetta's current suite, tier by tier: who passes, who's wrong, and where they break.">
+<meta property="og:url" content="https://rosetta.wtf/leaderboard">
+<meta property="og:image" content="https://rosetta.wtf/assets/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="rosetta: every decompiler says it's accurate. rosetta checks.">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Comfortaa:wght@400;700&family=Noto+Sans:wght@400;600;700&display=swap">
+<link rel="stylesheet" href="assets/rosetta.css">
+</head>
+<body>
+<header class="nav"></header>
+
+<section class="band" id="overview-band">
+	<div class="wrap">
+		<h2>leaderboard</h2>
+		<p class="lede">official runs of the same suite on the same bytes. wrong output is the number that matters most: a refusal tells you it can't, a wrong answer doesn't. every tier at once first, then one at a time.</p>
+		<div class="board" id="overview"></div>
+	</div>
+</section>
+
+<section class="band alt" id="board-band">
+	<div class="wrap">
+		<h2>one tier</h2>
+		<p class="lede">the whole board for a tier: passes, wrong output, refusals and how long it took.</p>
+		<div class="board" id="board"></div>
+	</div>
+</section>
+
+<section class="band" id="heatmap">
+	<div class="wrap">
+		<h2>where they break</h2>
+		<p class="lede">every hand-written case and library, for the tier above: one bar per profile, hardest tests first. faint pink passed, red is wrong, grey refused.</p>
+		<div class="board heat" id="heat"></div>
+	</div>
+</section>
+
+<section class="band alt" id="history">
+	<div class="wrap">
+		<h2>over the suites</h2>
+		<p class="lede">each decompiler's score in every suite it ran, on the tier above. every suite is harder than the one before, so a drop means the suite caught up with it, not that it got worse.</p>
+		<div class="board" id="hist"></div>
+	</div>
+</section>
+
+<footer>rosetta is mit licensed · <span class="suite-line" hidden>suite <span class="keep suite-name"></span> · </span><a href="https://github.com/Scrensayol/rosetta">github</a> · <a href="https://discord.gg/7qE27wRwnd">discord</a></footer>
+<script src="assets/common.js"></script>
+<script src="assets/board.js"></script>
+</body>
+</html>

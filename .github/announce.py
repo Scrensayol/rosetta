@@ -106,7 +106,7 @@ def scores(before, after):
             lines.append(line)
         embeds.append({
             "title": f"{suite} · {tier} tier",
-            "url": SITE + "#leaderboard",
+            "url": f"{SITE}leaderboard?tier={tier}#board-band",
             "color": ACCENT,
             "description": "\n".join(lines)[:4000],
             "footer": {"text": f"{len(board)} on the board · {after[:7]}"},

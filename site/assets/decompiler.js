@@ -178,7 +178,8 @@ async function start() {
 	const known = name => name !== "_about" && Object.hasOwn(profiles, name);
 	const names = [...new Set([...index.results.filter(r => !r.archived).map(r => r.decompiler), ...Object.keys(profiles).filter(known)])].sort();
 	const name = params.get("name");
-	if (!name) return picker(names, index, profiles);
+	// every decompiler has its own page now: the cards
+	if (!name) return location.replace("decompilers");
 	const runs = index.results.filter(r => r.decompiler === name);
 	const info = known(name) ? profiles[name] : null;
 	if (!info && !runs.length) return picker(names, index, profiles, `nothing on the board is called ${name}.`);
