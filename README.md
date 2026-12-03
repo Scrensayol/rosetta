@@ -217,7 +217,8 @@ doesn't depend on the source's shape. Error messages are compared without their 
 
 A program can read its own error messages, line numbers and all (`prog:12: attempt to index
 nil`). The line-exact tier keeps them (`+l1`), so a pass has to put every statement back on the
-line it came from. Output laid out to read well can't do that, and the readable tier rewards
+line it came from. One thing is forgiven: every line of a chunk off by the same amount, as a
+header comment or a banner at the top of the output makes. Output laid out to read well can't do that, and the readable tier rewards
 exactly that layout, so line-exact is a badge of its own: it doesn't count toward observed or
 anything else. Until rosetta-6 shipped, observed kept line numbers too.
 

@@ -198,7 +198,9 @@ fn check_main(
         }
     };
     let got = got_run(&recompiled);
-    let (mut kind, mut detail) = if got == want { (Kind::Pass, String::new()) } else { (Kind::Mismatch, first_difference(&want, &got)) };
+    // (line-exact: every line of a chunk off by one constant still passes, see same_but_shifted)
+    let same = |want: &luau::Observation, got: &luau::Observation| got == want || (profile.extra.lines > 0 && luau::same_but_shifted(want, got));
+    let (mut kind, mut detail) = if same(&want, &got) { (Kind::Pass, String::new()) } else { (Kind::Mismatch, first_difference(&want, &got)) };
     // the typed tier: a pass has to bring the types back too
     if kind == Kind::Pass
         && profile.extra.typed > 0
@@ -227,7 +229,7 @@ fn check_main(
             Ok(again) => match luau::compile(&again, Profile { extra: luau::Extra { compiler: 0, ..profile.extra }, ..profile }) {
                 Ok(b) => {
                     let got_again = got_run(&b);
-                    if got_again != want {
+                    if !same(&want, &got_again) {
                         let detail = format!("decompiled again, other output, and wrong: {}", first_difference(&want, &got_again));
                         return Verdict { output: Some(again), want: Some(want), got: Some(got_again), ..Verdict::new(Kind::Mismatch, detail) };
                     }

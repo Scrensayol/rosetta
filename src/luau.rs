@@ -338,6 +338,8 @@ end
 pub const ENV_LEVELS: u8 = 2;
 // Bump when the observed environment changes what it logs: the observed tier's fingerprint has it
 pub const OBSERVED_VERSION: &str = "observed-1";
+// Bump when what the line-exact tier forgives changes (see same_but_shifted)
+pub const LINE_EXACT_VERSION: &str = "line-exact-1, one constant shift per chunk";
 
 // The observed environment (+e): the program's function environment becomes an empty table whose
 // metamethods log every global read ("get x") and write ("set x = v") before passing it through to
@@ -878,6 +880,58 @@ fn error_text(error: &mlua::Error) -> String {
 // failure, worded by whether the call went through NAMECALL, and o:m() and o.m(o) do the same
 pub fn normalize(text: &str, addresses: &mut HashMap<String, usize>) -> String {
     normalize_lines(text, addresses, false)
+}
+
+// The "prog:12:" line numbers in a run's text, each as (chunk, line), and the text with them
+// taken out: prog, or a module graph's prog.<module>
+fn line_numbers(text: &str) -> (String, Vec<(&str, i64)>) {
+    let bytes = text.as_bytes();
+    let (mut rest, mut found) = (String::with_capacity(text.len()), Vec::new());
+    let mut i = 0;
+    while i < bytes.len() {
+        if text[i..].starts_with("prog") {
+            let name = 4 + bytes[i + 4..].iter().take_while(|b| b.is_ascii_alphanumeric() || **b == b'_' || **b == b'.').count();
+            let digits = if bytes.get(i + name) == Some(&b':') { bytes[i + name + 1..].iter().take_while(|b| b.is_ascii_digit()).count() } else { 0 };
+            if digits > 0
+                && bytes.get(i + name + 1 + digits) == Some(&b':')
+                && let Ok(line) = text[i + name + 1..i + name + 1 + digits].parse()
+            {
+                rest.push_str(&text[i..i + name]);
+                rest.push_str(":?:");
+                found.push((&text[i..i + name], line));
+                i += name + 2 + digits;
+                continue;
+            }
+        }
+        let c = text[i..].chars().next().unwrap();
+        rest.push(c);
+        i += c.len_utf8();
+    }
+    (rest, found)
+}
+
+// The line-exact tier forgives one thing: every line of a chunk off by the same amount, as a
+// header comment or a banner at the top of the output does. Whether got is want once each
+// chunk's lines are moved back by one constant
+pub fn same_but_shifted(want: &Observation, got: &Observation) -> bool {
+    let texts = |o: &Observation| {
+        let ending = match &o.ending {
+            Ending::Errored(text) => Some(text.clone()),
+            _ => None,
+        };
+        (std::mem::discriminant(&o.ending), o.log.iter().chain(&o.state).cloned().chain(ending).collect::<Vec<_>>())
+    };
+    let ((want_ending, want), (got_ending, got)) = (texts(want), texts(got));
+    if want_ending != got_ending || want.len() != got.len() {
+        return false;
+    }
+    let mut shifts: HashMap<String, i64> = HashMap::new();
+    want.iter().zip(&got).all(|(a, b)| {
+        let ((a_rest, a_lines), (b_rest, b_lines)) = (line_numbers(a), line_numbers(b));
+        a_rest == b_rest
+            && a_lines.len() == b_lines.len()
+            && a_lines.iter().zip(&b_lines).all(|((chunk, a), (other, b))| chunk == other && *shifts.entry(chunk.to_string()).or_insert(b - a) == b - a)
+    })
 }
 
 // normalize, keeping "prog:12:" as it is when keep_lines is set

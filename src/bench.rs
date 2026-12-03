@@ -52,8 +52,8 @@ pub enum Tier {
     /// touch: a decompile has to read and write the same globals in the same order
     Observed,
     /// Quick's programs with line numbers kept in error messages: a decompile has to error on
-    /// the same lines, so every statement has to come back on its own line. A badge of its own,
-    /// apart from observed, since output laid out to read well can't pass it
+    /// the same lines (give or take one constant shift, as a header comment makes), so every
+    /// statement has to come back on its own line. A badge of its own, apart from observed
     LineExact,
     /// Quick's programs obfuscated as source, then their bytecode rewritten at x6 or x7
     Nightmare,
@@ -569,6 +569,9 @@ fn fingerprint(tier: Tier, sections: &[Section]) -> String {
     }
     if tier == Tier::Observed {
         feed(crate::luau::OBSERVED_VERSION);
+    }
+    if tier == Tier::LineExact {
+        feed(crate::luau::LINE_EXACT_VERSION);
     }
     if tier.twice() {
         feed("every pass decompiled twice");
