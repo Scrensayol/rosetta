@@ -58,7 +58,7 @@ function overview(index, suiteOf, suite) {
 		return `<td class="ov${t === boardState.tier ? " cur" : ""}" style="--a:${a}"><a href="result?r=${encodeURIComponent(r.file.replace(/\.json$/, ""))}" title="${esc(n)} ${esc(r.version || "")} · ${esc(t)}: ${r.score.passed.toLocaleString()} / ${r.score.total.toLocaleString()}, ${wrong.toLocaleString()} wrong, ${(r.totals.refused || 0).toLocaleString()} refused">${fmtPct(v)}${wrong ? `<small>${wrong.toLocaleString()} wrong</small>` : ""}</a></td>`;
 	};
 	el.innerHTML = `
-		<div class="board-head"><h3>suite <span class="keep">${esc(suite)}</span> <small>${names.length} decompilers · ${tiers.length} tiers</small></h3></div>
+		<div class="board-head"><h3>suite <span class="keep">${esc(suite)}</span> <small>${names.length} decompiler${names.length === 1 ? "" : "s"} · ${tiers.length} tier${tiers.length === 1 ? "" : "s"}</small></h3></div>
 		<div class="heat-scroll"><table class="overview">
 			<thead>
 				<tr class="ov-groups"><th></th>${groups.map(([g, n]) => `<th colspan="${n}">${g}</th>`).join("")}</tr>

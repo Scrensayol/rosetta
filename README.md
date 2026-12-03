@@ -262,6 +262,31 @@ empty=true` next to it for the floor: about half of a game's scripts are a lone 
 
 ## Results
 
+Suite rosetta-6, so far one decompiler: sunberry 0.5.7 (c2e089e), 2026-12-03. Everyone else's
+reruns, and sunberry's obfuscated and nightmare tiers, come later; until then their rosetta-5
+results are on the website's archive page.
+
+| tier | passed | wrong | refused |
+| --- | --- | --- | --- |
+| quick | 1,239 / 1,261 | 18 | 4 |
+| full | 12,509 / 12,661 | 130 | 22 |
+| hard-quick | 467 / 1,256 | 5 | 784 |
+| hard-full | 4,633 / 12,645 | 41 | 7,971 |
+| observed | 1,243 / 1,263 | 16 | 4 |
+| line-exact | 910 / 1,261 | 347 | 4 |
+| typed | 117 / 204 | 87 | 0 |
+| matrix | 938 / 953 | 10 | 5 |
+| readable | 931 / 1,261 | 326 | 4 |
+| malformed | 1,208 / 1,230 | 22 crashed | 0 |
+
+"wrong" is what the tier fails a round trip for: different output, or in line-exact errors on
+other lines, in typed types that didn't come back, in readable output past the readability bar.
+In malformed it's crashes (Rust panics), since nothing there can come out right. Each tier's
+total leaves out what's unusable for it: the matrix tier, for one, can't use programs an older
+compiler doesn't take.
+
+### rosetta-5
+
 Suite rosetta-5. Quick and full ran 2026-11-28 and 29 (AnnonyA and sunberry 2026-12-01); every
 hard-tier row but lua.expert's, every Fission row, and the obfuscated rows of AnnonyA, sunberry and
 Composite ran 2026-12-01 and 02. Round trips passed (obfuscated is out of 615 or 616 usable, the
@@ -305,7 +330,8 @@ rerun these numbers is here, and cases that break sunberry are as welcome as any
 
 ## Website
 
-[site/](site) is the static GitHub Pages site. The result viewer marks a file **verified** (an
+[site/](site) is the static GitHub Pages site: the leaderboard (every tier at once, then one at a
+time), a page of decompilers, and the result viewer. The viewer marks a file **verified** (an
 official result, by SHA-256 or signature), **spoofed** (its numbers contradict themselves) or
 **unverified**. To publish an official result, copy it into `site/results/` and run
 `site/build-index.sh`. Older suites' results live in `site/results/<suite>/`.
