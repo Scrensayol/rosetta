@@ -187,6 +187,9 @@ button { font: inherit; color: inherit; text-transform: inherit; }
 .meta div { display: flex; align-items: center; gap: 9px; color: var(--text-muted); }
 .meta svg { width: 14px; height: 14px; fill: var(--text-dim); flex: none; }
 .meta span:last-child { margin-left: auto; color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
+/* a long value (a web api's options, a hash) wraps instead of pushing the page past a phone's edge */
+.meta div > span:last-child { min-width: 0; text-align: right; overflow-wrap: anywhere; }
+.meta div { min-width: 0; }
 .meta .keep { text-transform: none; }
 
 .bars { display: grid; gap: 11px; font-size: 12.5px; }
@@ -397,6 +400,16 @@ footer a:hover { color: var(--accent); }
 	.board-head { padding: 10px; height: auto; flex-wrap: wrap; gap: 8px; }
 	.board-head h3 { flex-basis: 100%; }
 	.board-head .chips { flex-wrap: wrap; gap: 2px 2px; }
+	/* the archive's suites and tiers: a line between them instead of a divider stranded at a row's start */
+	.board-head .chip-gap { flex-basis: 100%; width: auto; height: 1px; margin: 5px 0; }
+	.board table.hist td.num { min-width: 78px; }
+	/* where they break: the test names take less of the screen, their counts go under them */
+	.board-head h3 { white-space: normal; }
+	.board-head h3 small { display: block; margin: 2px 0 0; }
+	.heat table .ht { min-width: 0; padding-left: 10px; }
+	.heat table .ht small { display: block; margin: 0; line-height: 1.1; }
+	.heat table td { height: 36px; }
+	.hist td.who { white-space: nowrap; }
 	.board-callout { align-items: flex-start; }
 	.board-callout small { display: block; margin: 2px 0 0; }
 	.board th, .board td { padding-left: 8px; padding-right: 8px; }
@@ -499,7 +512,8 @@ footer a:hover { color: var(--accent); }
 @media (max-width: 640px) {
 	.dc-hero { padding-top: 26px; }
 	.dc-hero h1 { font-size: 34px; }
-	.dc-head, .dc-run { grid-template-columns: 74px minmax(0, 1fr) 50px 44px 44px; gap: 8px; padding: 9px 10px; }
+	.dc-head, .dc-run { grid-template-columns: 66px minmax(0, 1fr) 50px 38px 38px; gap: 7px; padding: 9px 10px; }
+	.dc-run .dc-ver { font-size: 11px; }
 	.dc-head > :nth-child(3), .dc-run .dc-bar, .dc-head > :nth-child(7), .dc-run .dc-date { display: none; }
 }
 
@@ -564,6 +578,8 @@ footer a:hover { color: var(--accent); }
 .board table.hist td { height: 44px; }
 .board table.hist tbody tr { cursor: default; }
 .hist td.num { min-width: 96px; font-variant-numeric: tabular-nums; }
+/* the names stay put while the suites scroll past them */
+.hist td.who, .hist thead th:first-child { position: sticky; left: 0; z-index: 1; background: var(--surface-panel); }
 .hbar { height: 3px; background: rgba(255, 255, 255, 0.06); margin-bottom: 5px; }
 .hbar i { display: block; height: 100%; background: var(--accent); }
 .board-foot a { color: var(--accent); }
