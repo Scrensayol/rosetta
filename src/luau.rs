@@ -41,10 +41,6 @@ pub struct Extra {
     // or writes (1), and every field of a standard library table it reads or writes too (2). The
     // log goes in with what it printed, in order, so it has to match (see ENV_PROXY)
     pub env: u8,
-    // not a compiler option: line numbers in error messages ("prog:12: ...") are kept instead of
-    // normalized away, so a decompile has to put what errors on the line it was on (debug
-    // levels 1 and 2 carry every instruction's line, so a decompiler can)
-    pub lines: u8,
     // not a compiler option: the bytecode is broken on purpose at this kind before the decompiler
     // sees it (see malformed.rs), and only whether the decompiler ends on its own is graded
     pub broken: u8,
@@ -85,7 +81,6 @@ impl Extra {
                 "x" => extra.transform = value.parse().ok().filter(|v| (1..=crate::transform::LEVELS).contains(v))?,
                 "o" => extra.obfuscate = value.parse().ok().filter(|v| (1..=crate::obfuscate::LEVELS).contains(v))?,
                 "e" => extra.env = value.parse().ok().filter(|v| (1..=ENV_LEVELS).contains(v))?,
-                "l" => extra.lines = value.parse().ok().filter(|v| *v == 1)?,
                 "k" => extra.compiler = value.parse().ok().filter(|v| MATRIX.contains(v))?,
                 "r" => extra.readable = value.parse().ok().filter(|v| *v == 1)?,
                 "y" => extra.typed = value.parse().ok().filter(|v| *v == 1)?,
@@ -100,7 +95,7 @@ impl Extra {
 
 impl fmt::Display for Extra {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
-        for (flag, value) in [("c", self.coverage as u32), ("t", self.type_info as u32), ("m", self.mutable as u32), ("d", self.disabled as u32), ("x", self.transform as u32), ("o", self.obfuscate as u32), ("e", self.env as u32), ("l", self.lines as u32), ("b", self.broken as u32), ("y", self.typed as u32), ("k", self.compiler as u32), ("r", self.readable as u32)] {
+        for (flag, value) in [("c", self.coverage as u32), ("t", self.type_info as u32), ("m", self.mutable as u32), ("d", self.disabled as u32), ("x", self.transform as u32), ("o", self.obfuscate as u32), ("e", self.env as u32), ("b", self.broken as u32), ("y", self.typed as u32), ("k", self.compiler as u32), ("r", self.readable as u32)] {
             if value != 0 {
                 write!(f, "+{flag}{value}")?;
             }
@@ -111,12 +106,12 @@ impl fmt::Display for Extra {
 
 impl Profile {
     pub const ALL: [Profile; 6] = [
-        Profile { opt: 0, debug: 1, extra: Extra { coverage: 0, type_info: 0, mutable: 0, disabled: 0, transform: 0, obfuscate: 0, env: 0, lines: 0, broken: 0, typed: 0, compiler: 0, readable: 0 } },
-        Profile { opt: 1, debug: 1, extra: Extra { coverage: 0, type_info: 0, mutable: 0, disabled: 0, transform: 0, obfuscate: 0, env: 0, lines: 0, broken: 0, typed: 0, compiler: 0, readable: 0 } },
-        Profile { opt: 2, debug: 1, extra: Extra { coverage: 0, type_info: 0, mutable: 0, disabled: 0, transform: 0, obfuscate: 0, env: 0, lines: 0, broken: 0, typed: 0, compiler: 0, readable: 0 } },
-        Profile { opt: 0, debug: 2, extra: Extra { coverage: 0, type_info: 0, mutable: 0, disabled: 0, transform: 0, obfuscate: 0, env: 0, lines: 0, broken: 0, typed: 0, compiler: 0, readable: 0 } },
-        Profile { opt: 1, debug: 2, extra: Extra { coverage: 0, type_info: 0, mutable: 0, disabled: 0, transform: 0, obfuscate: 0, env: 0, lines: 0, broken: 0, typed: 0, compiler: 0, readable: 0 } },
-        Profile { opt: 2, debug: 2, extra: Extra { coverage: 0, type_info: 0, mutable: 0, disabled: 0, transform: 0, obfuscate: 0, env: 0, lines: 0, broken: 0, typed: 0, compiler: 0, readable: 0 } },
+        Profile { opt: 0, debug: 1, extra: Extra { coverage: 0, type_info: 0, mutable: 0, disabled: 0, transform: 0, obfuscate: 0, env: 0, broken: 0, typed: 0, compiler: 0, readable: 0 } },
+        Profile { opt: 1, debug: 1, extra: Extra { coverage: 0, type_info: 0, mutable: 0, disabled: 0, transform: 0, obfuscate: 0, env: 0, broken: 0, typed: 0, compiler: 0, readable: 0 } },
+        Profile { opt: 2, debug: 1, extra: Extra { coverage: 0, type_info: 0, mutable: 0, disabled: 0, transform: 0, obfuscate: 0, env: 0, broken: 0, typed: 0, compiler: 0, readable: 0 } },
+        Profile { opt: 0, debug: 2, extra: Extra { coverage: 0, type_info: 0, mutable: 0, disabled: 0, transform: 0, obfuscate: 0, env: 0, broken: 0, typed: 0, compiler: 0, readable: 0 } },
+        Profile { opt: 1, debug: 2, extra: Extra { coverage: 0, type_info: 0, mutable: 0, disabled: 0, transform: 0, obfuscate: 0, env: 0, broken: 0, typed: 0, compiler: 0, readable: 0 } },
+        Profile { opt: 2, debug: 2, extra: Extra { coverage: 0, type_info: 0, mutable: 0, disabled: 0, transform: 0, obfuscate: 0, env: 0, broken: 0, typed: 0, compiler: 0, readable: 0 } },
     ];
 
     pub fn new(opt: u8, debug: u8) -> Profile {
@@ -338,8 +333,6 @@ end
 pub const ENV_LEVELS: u8 = 2;
 // Bump when the observed environment changes what it logs: the observed tier's fingerprint has it
 pub const OBSERVED_VERSION: &str = "observed-1";
-// Bump when what the line-exact tier forgives changes (see same_but_shifted)
-pub const LINE_EXACT_VERSION: &str = "line-exact-1, one constant shift per chunk";
 
 // The observed environment (+e): the program's function environment becomes an empty table whose
 // metamethods log every global read ("get x") and write ("set x = v") before passing it through to
@@ -519,11 +512,9 @@ pub fn run_with(bytecode: &[u8], library: Option<&Library>) -> Observation {
     run_env(bytecode, library, Extra::default())
 }
 
-// run_with, watched the way the profile's extras say: in the observed environment (env), and
-// with error lines kept (lines)
+// run_with, watched the way the profile's extras say: in the observed environment (env)
 pub fn run_env(bytecode: &[u8], library: Option<&Library>, watch: Extra) -> Observation {
     let env = watch.env;
-    let keep_lines = watch.lines > 0;
     let lua = Lua::new();
     let _ = lua.set_memory_limit(64 << 20);
 
@@ -588,7 +579,7 @@ pub fn run_env(bytecode: &[u8], library: Option<&Library>, watch: Extra) -> Obse
         let record = lua
             .create_function_mut(move |_, (name, args): (String, MultiValue)| {
                 // line numbers and addresses normalized before anything is cut short
-                let args = args.iter().map(|v| clip(&normalize_lines(&shallow_full(v), &mut addresses, keep_lines))).collect::<Vec<_>>();
+                let args = args.iter().map(|v| clip(&normalize(&shallow_full(v), &mut addresses))).collect::<Vec<_>>();
                 calls.borrow_mut().push(format!("{name}({})", args.join(", ")));
                 Ok(())
             })
@@ -669,9 +660,9 @@ pub fn run_env(bytecode: &[u8], library: Option<&Library>, watch: Extra) -> Obse
     };
 
     let mut addresses = HashMap::new();
-    let log = log.borrow().iter().map(|line| normalize_lines(line, &mut addresses, keep_lines)).collect();
+    let log = log.borrow().iter().map(|line| normalize(line, &mut addresses)).collect();
     let ending = match ending {
-        Ending::Errored(text) => Ending::Errored(normalize_lines(&text, &mut addresses, keep_lines)),
+        Ending::Errored(text) => Ending::Errored(normalize(&text, &mut addresses)),
         other => other,
     };
     // a run that hit the budget or ran out of memory is cut off somewhere arbitrary: what it left
@@ -879,63 +870,6 @@ fn error_text(error: &mlua::Error) -> String {
 // And "attempt to call missing method 'm' of table" -> "attempt to call a nil value": the same
 // failure, worded by whether the call went through NAMECALL, and o:m() and o.m(o) do the same
 pub fn normalize(text: &str, addresses: &mut HashMap<String, usize>) -> String {
-    normalize_lines(text, addresses, false)
-}
-
-// The "prog:12:" line numbers in a run's text, each as (chunk, line), and the text with them
-// taken out: prog, or a module graph's prog.<module>
-fn line_numbers(text: &str) -> (String, Vec<(&str, i64)>) {
-    let bytes = text.as_bytes();
-    let (mut rest, mut found) = (String::with_capacity(text.len()), Vec::new());
-    let mut i = 0;
-    while i < bytes.len() {
-        if text[i..].starts_with("prog") {
-            let name = 4 + bytes[i + 4..].iter().take_while(|b| b.is_ascii_alphanumeric() || **b == b'_' || **b == b'.').count();
-            let digits = if bytes.get(i + name) == Some(&b':') { bytes[i + name + 1..].iter().take_while(|b| b.is_ascii_digit()).count() } else { 0 };
-            if digits > 0
-                && bytes.get(i + name + 1 + digits) == Some(&b':')
-                && let Ok(line) = text[i + name + 1..i + name + 1 + digits].parse()
-            {
-                rest.push_str(&text[i..i + name]);
-                rest.push_str(":?:");
-                found.push((&text[i..i + name], line));
-                i += name + 2 + digits;
-                continue;
-            }
-        }
-        let c = text[i..].chars().next().unwrap();
-        rest.push(c);
-        i += c.len_utf8();
-    }
-    (rest, found)
-}
-
-// The line-exact tier forgives one thing: every line of a chunk off by the same amount, as a
-// header comment or a banner at the top of the output does. Whether got is want once each
-// chunk's lines are moved back by one constant
-pub fn same_but_shifted(want: &Observation, got: &Observation) -> bool {
-    let texts = |o: &Observation| {
-        let ending = match &o.ending {
-            Ending::Errored(text) => Some(text.clone()),
-            _ => None,
-        };
-        (std::mem::discriminant(&o.ending), o.log.iter().chain(&o.state).cloned().chain(ending).collect::<Vec<_>>())
-    };
-    let ((want_ending, want), (got_ending, got)) = (texts(want), texts(got));
-    if want_ending != got_ending || want.len() != got.len() {
-        return false;
-    }
-    let mut shifts: HashMap<String, i64> = HashMap::new();
-    want.iter().zip(&got).all(|(a, b)| {
-        let ((a_rest, a_lines), (b_rest, b_lines)) = (line_numbers(a), line_numbers(b));
-        a_rest == b_rest
-            && a_lines.len() == b_lines.len()
-            && a_lines.iter().zip(&b_lines).all(|((chunk, a), (other, b))| chunk == other && *shifts.entry(chunk.to_string()).or_insert(b - a) == b - a)
-    })
-}
-
-// normalize, keeping "prog:12:" as it is when keep_lines is set
-pub fn normalize_lines(text: &str, addresses: &mut HashMap<String, usize>, keep_lines: bool) -> String {
     const MISSING: &str = "attempt to call missing method '";
     let bytes = text.as_bytes();
     let mut out = String::with_capacity(text.len());
@@ -953,7 +887,7 @@ pub fn normalize_lines(text: &str, addresses: &mut HashMap<String, usize>, keep_
             }
         }
         // prog, or a module graph's prog.<module>
-        if !keep_lines && text[i..].starts_with("prog") {
+        if text[i..].starts_with("prog") {
             let name = 4 + bytes[i + 4..].iter().take_while(|b| b.is_ascii_alphanumeric() || **b == b'_' || **b == b'.').count();
             let digits = if bytes.get(i + name) == Some(&b':') { bytes[i + name + 1..].iter().take_while(|b| b.is_ascii_digit()).count() } else { 0 };
             if digits > 0 && bytes.get(i + name + 1 + digits) == Some(&b':') {

@@ -107,7 +107,6 @@ cargo build --release
 | hard-quick / hard-full | the same programs with their bytecode rewritten first | 1,266 / 12,666 |
 | obfuscated | quick's programs but the limits ones, obfuscated as source first | 1,230 |
 | observed | quick's programs in an environment that logs every global they touch | 1,266 |
-| line-exact | quick's programs with line numbers kept in error messages | 1,266 |
 | nightmare | quick's programs but the limits ones, obfuscated as source and then rewritten at x6 or x7 | 1,230 |
 | malformed | quick's programs but the limits ones, with their bytecode broken on purpose | 1,230 |
 | typed | the cases and libraries that have types, compiled with type information | 204 |
@@ -213,15 +212,6 @@ wasn't there fails. Since Luau's compiler folds builtins it knows (`type("x")`) 
 could have changed them, this tier compiles with every builtin turned off, so what's folded
 doesn't depend on the source's shape. Error messages are compared without their line numbers.
 
-### The line-exact tier
-
-A program can read its own error messages, line numbers and all (`prog:12: attempt to index
-nil`). The line-exact tier keeps them (`+l1`), so a pass has to put every statement back on the
-line it came from. One thing is forgiven: every line of a chunk off by the same amount, as a
-header comment or a banner at the top of the output makes. Output laid out to read well can't do that, and the readable tier rewards
-exactly that layout, so line-exact is a badge of its own: it doesn't count toward observed or
-anything else. Until rosetta-6 shipped, observed kept line numbers too.
-
 ### The malformed tier
 
 A decompiler that reads bytecode from the internet gets broken bytecode sooner or later. The
@@ -262,28 +252,57 @@ empty=true` next to it for the floor: about half of a game's scripts are a lone 
 
 ## Results
 
-Suite rosetta-6, so far one decompiler: sunberry 0.5.7 (c2e089e), 2026-12-03. Everyone else's
-reruns, and sunberry's obfuscated and nightmare tiers, come later; until then their rosetta-5
-results are on the website's archive page.
+Suite rosetta-6. sunberry's rows ran 2026-12-03, everyone else's overnight into 2026-12-04, and
+the board fills in as the rest finish. Round trips passed, out of what's usable for each tier:
 
-| tier | passed | wrong | refused |
-| --- | --- | --- | --- |
-| quick | 1,239 / 1,261 | 18 | 4 |
-| full | 12,509 / 12,661 | 130 | 22 |
-| hard-quick | 467 / 1,256 | 5 | 784 |
-| hard-full | 4,633 / 12,645 | 41 | 7,971 |
-| observed | 1,243 / 1,263 | 16 | 4 |
-| line-exact | 910 / 1,261 | 347 | 4 |
-| typed | 117 / 204 | 87 | 0 |
-| matrix | 938 / 953 | 10 | 5 |
-| readable | 931 / 1,261 | 326 | 4 |
-| malformed | 1,208 / 1,230 | 22 crashed | 0 |
+| decompiler | quick | full | hard-quick | hard-full | observed | typed | matrix | readable | malformed | obfuscated | nightmare |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Composite rust | 1,261 / 1,261 | 12,662 / 12,662 | 752 / 1,256 | - | 1,173 / 1,264 | 126 / 204 | 953 / 953 | 869 / 1,260 | 1,230 / 1,230 | - | - |
+| Composite luau | 1,256 / 1,261 | 12,655 / 12,660 | 706 / 1,256 | - | 1,154 / 1,264 | 123 / 204 | 950 / 954 | 1,012 / 1,261 | 1,230 / 1,230 | - | - |
+| luarust 2.10 | 1,260 / 1,262 | 12,653 / 12,660 | - | - | 1,109 / 1,264 | 115 / 204 | 416 / 953 | 978 / 1,261 | - | - | - |
+| luacid | 1,234 / 1,262 | 12,608 / 12,660 | 415 / 1,256 | - | 881 / 1,265 | 42 / 204 | 930 / 954 | 876 / 1,261 | 1,230 / 1,230 | - | - |
+| AnnonyA 0.2.0 (da2374e) | 1,212 / 1,262 | 12,518 / 12,663 | 802 / 1,256 | 8,335 / 12,645 | 1,111 / 1,262 | 46 / 204 | 907 / 953 | 597 / 1,262 | 1,230 / 1,230 | - | - |
+| sunberry 0.5.7 (c2e089e) | 1,239 / 1,261 | 12,509 / 12,661 | 467 / 1,256 | 4,633 / 12,645 | 1,243 / 1,263 | 117 / 204 | 938 / 953 | 931 / 1,261 | 1,208 / 1,230 | - | - |
+| lua.expert | 1,207 / 1,262 | 12,288 / 12,661 | 185 / 1,257 | 1,836 / 12,645 | 1,211 / 1,264 | 108 / 204 | 914 / 953 | 399 / 1,264 | 1,230 / 1,230 | 552 / 739 | 0 / 739 |
+| Tovek 2.7 | 1,149 / 1,262 | 12,009 / 12,661 | 182 / 1,256 | 1,852 / 12,645 | 1,066 / 1,264 | 123 / 204 | 741 / 953 | 876 / 1,261 | 1,229 / 1,230 | - | - |
+| Oracle v2 | 1,139 / 1,261 | 11,604 / 12,662 | 408 / 1,256 | - | 1,192 / 1,265 | 109 / 204 | 911 / 953 | 942 / 1,261 | - | - | - |
+| sunberry (old core) | 790 / 1,261 | 8,177 / 12,660 | 87 / 1,258 | 719 / 12,645 | 668 / 1,264 | 68 / 204 | 534 / 953 | 397 / 1,261 | 803 / 1,230 | - | - |
+| Fission 1.0.5-beta | 701 / 1,261 | 7,281 / 12,662 | 128 / 1,256 | 1,333 / 12,645 | 704 / 1,264 | 86 / 204 | 556 / 953 | 574 / 1,264 | 1,230 / 1,230 | - | - |
 
-"wrong" is what the tier fails a round trip for: different output, or in line-exact errors on
-other lines, in typed types that didn't come back, in readable output past the readability bar.
-In malformed it's crashes (Rust panics), since nothing there can come out right. Each tier's
-total leaves out what's unusable for it: the matrix tier, for one, can't use programs an older
-compiler doesn't take.
+Wrong: different output or output that doesn't recompile, plus crashes and timeouts (in typed:
+types that didn't come back; in readable: output past the readability bar; in malformed, where
+nothing right can come back: crashes and hangs only):
+
+| decompiler | quick | full | hard-quick | hard-full | observed | typed | matrix | readable | malformed | obfuscated | nightmare |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Composite rust | 0 | 0 | 0 | - | 91 | 78 | 0 | 391 | 0 | - | - |
+| Composite luau | 2 | 2 | 1 | - | 109 | 81 | 4 | 247 | 0 | - | - |
+| luarust 2.10 | 2 | 7 | - | - | 155 | 89 | 1 | 283 | - | - | - |
+| luacid | 20 | 44 | 251 | - | 376 | 162 | 14 | 377 | 0 | - | - |
+| AnnonyA 0.2.0 (da2374e) | 50 | 145 | 454 | 4,306 | 151 | 158 | 46 | 665 | 0 | - | - |
+| sunberry 0.5.7 (c2e089e) | 18 | 130 | 5 | 41 | 16 | 87 | 10 | 326 | 22 | - | - |
+| lua.expert | 20 | 158 | 1 | 1 | 18 | 96 | 16 | 830 | 0 | 0 | 0 |
+| Tovek 2.7 | 35 | 70 | 2 | 2 | 118 | 79 | 48 | 307 | 1 | - | - |
+| Oracle v2 | 119 | 1,056 | 739 | - | 71 | 95 | 37 | 316 | - | - | - |
+| sunberry (old core) | 471 | 4,483 | 1,171 | 11,926 | 596 | 136 | 419 | 864 | 427 | - | - |
+| Fission 1.0.5-beta | 555 | 5,369 | 1,114 | 11,273 | 558 | 118 | 395 | 688 | 0 | - | - |
+
+A dash means not run yet or held back for a rerun. Still to come: the obfuscated and nightmare
+tiers for everyone but lua.expert, Composite's and luacid's hard-full, Oracle's hard-full, and
+these, held back because something other than the decompiler got in the way: luarust's hard
+tiers (its server answered slowly for hours, so timeouts land at every level, x1 included),
+luarust's and Oracle's malformed (their adapters counted an HTTP error answer as a crash, but a
+web API can only fail malformed by hanging), and sunberry's obfuscated tier (it ran next to the web
+benches, so it timed out more than it would alone). Each tier's total leaves out what's unusable
+for it: the matrix tier, for one, can't use programs an older compiler doesn't take.
+
+Notes: the old core ran with its address space capped at 4 GiB, after one quick program took it
+to 4.7 GB (going over counts as a crash; its quick score is the same either way). Composite ran as
+build luau 53262fd9d3d1 / rust 4584ff7834b5 for every tier. luarust is 2.10. AnnonyA's hard-quick
+timeouts are its own: every one of them is at x7. Composite rust is the first to pass every quick
+and full round trip. rosetta-6 shipped with a line-exact tier, which kept line numbers in error
+messages; it's gone (2026-12-04), since it failed output laid out to read well, the thing the
+readable tier asks for.
 
 ### rosetta-5
 

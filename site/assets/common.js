@@ -204,7 +204,7 @@ const suiteNumber = name => Number((name || "").match(/(\d+)$/)?.[1] || 0);
 const TIER_GROUPS = [
 	["core", ["quick", "full"]],
 	["robustness", ["hard-quick", "hard-full", "obfuscated", "nightmare", "malformed"]],
-	["behavior", ["observed", "line-exact", "typed", "matrix", "readable"]],
+	["behavior", ["observed", "typed", "matrix", "readable"]],
 ];
 const TIER_ORDER = TIER_GROUPS.flatMap(([, tiers]) => tiers);
 const tierGroup = t => TIER_GROUPS.find(([, tiers]) => tiers.includes(t))?.[0] || "other";
@@ -214,7 +214,6 @@ const TIER_NOTES = {
 	"hard-full": "the hard tiers rewrite each program's bytecode before the decompiler sees it (same behavior, not the compiler's shapes): robustness, scored apart from quick and full.",
 	obfuscated: "the obfuscated tier runs each program through an open-source obfuscator (prometheus) first: the decompiled vm has to still work, nobody has to deobfuscate it. scored apart.",
 	observed: "the observed tier runs each program in an environment that logs every global and library field it touches: the output has to read the same globals in the same order. scored apart.",
-	"line-exact": "the line-exact tier keeps line numbers in error messages, so every statement has to come back on its original line (a header comment that shifts every line by the same amount is forgiven). output laid out to read well can't pass it, so it's a badge of its own and counts toward nothing else.",
 	nightmare: "the nightmare tier obfuscates each program, then rewrites its bytecode at x6 or x7. scored apart.",
 	malformed: "the malformed tier breaks the bytecode on purpose: nothing right can come back, so a pass is ending on its own (refusing or not) and a failure is a crash or a hang. web apis can only fail by hanging. scored apart.",
 	typed: "the typed tier compiles the cases and libraries that have types with type information for every function: a pass also has to bring back every parameter and upvalue type. scored apart.",
