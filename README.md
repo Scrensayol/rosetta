@@ -257,17 +257,17 @@ the board fills in as the rest finish. Round trips passed, out of what's usable 
 
 | decompiler | quick | full | hard-quick | hard-full | observed | typed | matrix | readable | malformed | obfuscated | nightmare |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Composite rust | 1,261 / 1,261 | 12,662 / 12,662 | 752 / 1,256 | - | 1,173 / 1,264 | 126 / 204 | 953 / 953 | 869 / 1,260 | 1,230 / 1,230 | - | - |
-| Composite luau | 1,256 / 1,261 | 12,655 / 12,660 | 706 / 1,256 | - | 1,154 / 1,264 | 123 / 204 | 950 / 954 | 1,012 / 1,261 | 1,230 / 1,230 | - | - |
+| Composite rust | 1,261 / 1,261 | 12,662 / 12,662 | 752 / 1,256 | 7,708 / 12,645 | 1,173 / 1,264 | 126 / 204 | 953 / 953 | 869 / 1,260 | 1,230 / 1,230 | - | - |
+| Composite luau | 1,256 / 1,261 | 12,655 / 12,660 | 706 / 1,256 | 7,032 / 12,646 | 1,154 / 1,264 | 123 / 204 | 950 / 954 | 1,012 / 1,261 | 1,230 / 1,230 | - | - |
 | luarust 2.10 | 1,260 / 1,262 | 12,653 / 12,660 | - | - | 1,109 / 1,264 | 115 / 204 | 416 / 953 | 978 / 1,261 | - | - | - |
-| luacid | 1,234 / 1,262 | 12,608 / 12,660 | 415 / 1,256 | - | 881 / 1,265 | 42 / 204 | 930 / 954 | 876 / 1,261 | 1,230 / 1,230 | - | - |
+| luacid | 1,234 / 1,262 | 12,608 / 12,660 | 415 / 1,256 | 4,182 / 12,646 | 881 / 1,265 | 42 / 204 | 930 / 954 | 876 / 1,261 | 1,230 / 1,230 | 243 / 739 | - |
 | AnnonyA 0.2.0 (da2374e) | 1,212 / 1,262 | 12,518 / 12,663 | 802 / 1,256 | 8,335 / 12,645 | 1,111 / 1,262 | 46 / 204 | 907 / 953 | 597 / 1,262 | 1,230 / 1,230 | - | - |
 | sunberry 0.5.7 (c2e089e) | 1,239 / 1,261 | 12,509 / 12,661 | 467 / 1,256 | 4,633 / 12,645 | 1,243 / 1,263 | 117 / 204 | 938 / 953 | 931 / 1,261 | 1,208 / 1,230 | - | - |
 | lua.expert | 1,207 / 1,262 | 12,288 / 12,661 | 185 / 1,257 | 1,836 / 12,645 | 1,211 / 1,264 | 108 / 204 | 914 / 953 | 399 / 1,264 | 1,230 / 1,230 | 552 / 739 | 0 / 739 |
-| Tovek 2.7 | 1,149 / 1,262 | 12,009 / 12,661 | 182 / 1,256 | 1,852 / 12,645 | 1,066 / 1,264 | 123 / 204 | 741 / 953 | 876 / 1,261 | 1,229 / 1,230 | - | - |
+| Tovek 2.7 | 1,149 / 1,262 | 12,009 / 12,661 | 182 / 1,256 | 1,852 / 12,645 | 1,066 / 1,264 | 123 / 204 | 741 / 953 | 876 / 1,261 | 1,229 / 1,230 | - | 0 / 739 |
 | Oracle v2 | 1,139 / 1,261 | 11,604 / 12,662 | 408 / 1,256 | - | 1,192 / 1,265 | 109 / 204 | 911 / 953 | 942 / 1,261 | - | - | - |
-| sunberry (old core) | 790 / 1,261 | 8,177 / 12,660 | 87 / 1,258 | 719 / 12,645 | 668 / 1,264 | 68 / 204 | 534 / 953 | 397 / 1,261 | 803 / 1,230 | - | - |
-| Fission 1.0.5-beta | 701 / 1,261 | 7,281 / 12,662 | 128 / 1,256 | 1,333 / 12,645 | 704 / 1,264 | 86 / 204 | 556 / 953 | 574 / 1,264 | 1,230 / 1,230 | - | - |
+| sunberry (old core) | 790 / 1,261 | 8,177 / 12,660 | 87 / 1,258 | 719 / 12,645 | 668 / 1,264 | 68 / 204 | 534 / 953 | 397 / 1,261 | 803 / 1,230 | 0 / 739 | 0 / 739 |
+| Fission 1.0.5-beta | 701 / 1,261 | 7,281 / 12,662 | 128 / 1,256 | 1,333 / 12,645 | 704 / 1,264 | 86 / 204 | 556 / 953 | 574 / 1,264 | 1,230 / 1,230 | 386 / 741 | - |
 
 Wrong: different output or output that doesn't recompile, plus crashes and timeouts (in typed:
 types that didn't come back; in readable: output past the readability bar; in malformed, where
@@ -275,34 +275,36 @@ nothing right can come back: crashes and hangs only):
 
 | decompiler | quick | full | hard-quick | hard-full | observed | typed | matrix | readable | malformed | obfuscated | nightmare |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Composite rust | 0 | 0 | 0 | - | 91 | 78 | 0 | 391 | 0 | - | - |
-| Composite luau | 2 | 2 | 1 | - | 109 | 81 | 4 | 247 | 0 | - | - |
+| Composite rust | 0 | 0 | 0 | 0 | 91 | 78 | 0 | 391 | 0 | - | - |
+| Composite luau | 2 | 2 | 1 | 1 | 109 | 81 | 4 | 247 | 0 | - | - |
 | luarust 2.10 | 2 | 7 | - | - | 155 | 89 | 1 | 283 | - | - | - |
-| luacid | 20 | 44 | 251 | - | 376 | 162 | 14 | 377 | 0 | - | - |
+| luacid | 20 | 44 | 251 | 2,605 | 376 | 162 | 14 | 377 | 0 | 17 | - |
 | AnnonyA 0.2.0 (da2374e) | 50 | 145 | 454 | 4,306 | 151 | 158 | 46 | 665 | 0 | - | - |
 | sunberry 0.5.7 (c2e089e) | 18 | 130 | 5 | 41 | 16 | 87 | 10 | 326 | 22 | - | - |
 | lua.expert | 20 | 158 | 1 | 1 | 18 | 96 | 16 | 830 | 0 | 0 | 0 |
-| Tovek 2.7 | 35 | 70 | 2 | 2 | 118 | 79 | 48 | 307 | 1 | - | - |
+| Tovek 2.7 | 35 | 70 | 2 | 2 | 118 | 79 | 48 | 307 | 1 | - | 0 |
 | Oracle v2 | 119 | 1,056 | 739 | - | 71 | 95 | 37 | 316 | - | - | - |
-| sunberry (old core) | 471 | 4,483 | 1,171 | 11,926 | 596 | 136 | 419 | 864 | 427 | - | - |
-| Fission 1.0.5-beta | 555 | 5,369 | 1,114 | 11,273 | 558 | 118 | 395 | 688 | 0 | - | - |
+| sunberry (old core) | 471 | 4,483 | 1,171 | 11,926 | 596 | 136 | 419 | 864 | 427 | 739 | 739 |
+| Fission 1.0.5-beta | 555 | 5,369 | 1,114 | 11,273 | 558 | 118 | 395 | 688 | 0 | 311 | - |
 
-A dash means not run yet or held back for a rerun. Still to come: the obfuscated and nightmare
-tiers for everyone but lua.expert, Composite's and luacid's hard-full, Oracle's hard-full, and
-these, held back because something other than the decompiler got in the way: luarust's hard
-tiers (its server answered slowly for hours, so timeouts land at every level, x1 included),
-luarust's and Oracle's malformed (their adapters counted an HTTP error answer as a crash, but a
-web API can only fail malformed by hanging), and sunberry's obfuscated tier (it ran next to the web
-benches, so it timed out more than it would alone). Each tier's total leaves out what's unusable
-for it: the matrix tier, for one, can't use programs an older compiler doesn't take.
+A dash means not run yet or held back for a rerun. Still to come: Composite's obfuscated and
+nightmare tiers, luacid's, Fission's and AnnonyA's nightmare, and Oracle's hard-full onward (paused).
+Held back because something other than the decompiler got in the way: luarust's hard, obfuscated
+and nightmare tiers (its server answered slowly for hours, so timeouts land at every level, x1
+included), luarust's and Oracle's malformed (their adapters counted an HTTP error answer as a
+crash, but a web API can only fail malformed by hanging), and sunberry's obfuscated and nightmare,
+AnnonyA's obfuscated and Tovek's obfuscated (they ran next to the web benches, so they timed out
+more than they would alone). Each tier's total leaves out what's unusable for it: the matrix tier,
+for one, can't use programs an older compiler doesn't take.
 
 Notes: the old core ran with its address space capped at 4 GiB, after one quick program took it
 to 4.7 GB (going over counts as a crash; its quick score is the same either way). Composite ran as
 build luau 53262fd9d3d1 / rust 4584ff7834b5 for every tier. luarust is 2.10. AnnonyA's hard-quick
 timeouts are its own: every one of them is at x7. Composite rust is the first to pass every quick
-and full round trip. rosetta-6 shipped with a line-exact tier, which kept line numbers in error
-messages; it's gone (2026-12-04), since it failed output laid out to read well, the thing the
-readable tier asks for.
+and full round trip, and both Composite backends are wrong once at most on hard-full; what they
+don't pass there they refuse ("unstructured jump is not yet ported"). rosetta-6 shipped with a
+line-exact tier, which kept line numbers in error messages; it's gone (2026-12-04), since it
+failed output laid out to read well, the thing the readable tier asks for.
 
 ### rosetta-5
 
