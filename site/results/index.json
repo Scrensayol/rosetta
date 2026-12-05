@@ -1579,6 +1579,55 @@
       "levels": null
     },
     {
+      "file": "tovek-obfuscated.json",
+      "sha256": "9c8e08fffcb6c6c567829806558a4b8b270c4c568bfefb0be4f7c342dfc09e83",
+      "decompiler": "tovek",
+      "version": "2.7",
+      "options": null,
+      "tier": "obfuscated",
+      "hash": "a719774c20edd477",
+      "score": {
+        "passed": 578,
+        "total": 740
+      },
+      "totals": {
+        "pass": 578,
+        "unusable": 490,
+        "refused": 12,
+        "decompile_failed": 150
+      },
+      "same_calls": {
+        "passed": 576,
+        "total": 578
+      },
+      "same_output": {
+        "passed": 575,
+        "total": 575
+      },
+      "created": "2026-12-05T05:39:13Z",
+      "seconds": 3526.05,
+      "web": false,
+      "archived": false,
+      "levels": {
+        "1": {
+          "total": 188,
+          "passed": 176
+        },
+        "3": {
+          "total": 328,
+          "passed": 241
+        },
+        "2": {
+          "total": 168,
+          "passed": 105
+        },
+        "4": {
+          "total": 56,
+          "passed": 56
+        }
+      }
+    },
+    {
       "file": "tovek-matrix.json",
       "sha256": "0af0602bc16694cd65ac21d744275d6acb1efa46edaf1bc7b4ff213d6b73c2ac",
       "decompiler": "tovek",
@@ -3283,6 +3332,57 @@
       "web": false,
       "archived": false,
       "levels": null
+    },
+    {
+      "file": "annonya-obfuscated.json",
+      "sha256": "0fb61ae48586cfd76d708c105678dd3f38e99e87d3afeff728a1ab5b387418af",
+      "decompiler": "annonya",
+      "version": "0.2.0-da2374e",
+      "options": null,
+      "tier": "obfuscated",
+      "hash": "a719774c20edd477",
+      "score": {
+        "passed": 197,
+        "total": 740
+      },
+      "totals": {
+        "pass": 197,
+        "unusable": 490,
+        "refused": 65,
+        "decompile_failed": 475,
+        "recompile_failed": 1,
+        "mismatch": 2
+      },
+      "same_calls": {
+        "passed": 194,
+        "total": 197
+      },
+      "same_output": {
+        "passed": 192,
+        "total": 192
+      },
+      "created": "2026-12-05T04:40:17Z",
+      "seconds": 5000.37,
+      "web": false,
+      "archived": false,
+      "levels": {
+        "1": {
+          "total": 188,
+          "passed": 141
+        },
+        "3": {
+          "total": 327,
+          "passed": 0
+        },
+        "2": {
+          "total": 169,
+          "passed": 0
+        },
+        "4": {
+          "total": 56,
+          "passed": 56
+        }
+      }
     },
     {
       "file": "annonya-typed.json",
@@ -10999,6 +11099,33 @@
         }
       }
     },
+    "a719774c20edd477": {
+      "name": "rosetta-6",
+      "tier": "obfuscated",
+      "profiles": 6,
+      "sections": {
+        "cases": {
+          "count": 62,
+          "names": "71da803dd38403ecd597e931ebe762f9c2edd759823530bd1a0912174c21bfaa"
+        },
+        "libraries": {
+          "count": 16,
+          "names": "fe1f0b3cc2f9a924fd718e3d0f4d60482ee4f4c28de877a8726c6e357dee2e70"
+        },
+        "generated": {
+          "count": 50,
+          "names": "505b401eaace217e0339b96fbed72880124037381d08513191f08752cd699a79"
+        },
+        "gauntlet": {
+          "count": 27,
+          "names": "ab337eee4140ec7e3c103af67c974c08a8181ffaee50fe22970daaa46598f614"
+        },
+        "mutants": {
+          "count": 50,
+          "names": "a88ed130acbd67c45f8b6872465bbe7b579d4d6201cb4626e39506bea4f0f474"
+        }
+      }
+    },
     "43f81749323de55a": {
       "name": "rosetta-6",
       "tier": "observed",
@@ -11104,33 +11231,6 @@
         "libraries": {
           "count": 7,
           "names": "8c34aef51b176fd146c2cd440fbaab2ae58b0b5ca80f3c56ea1173b6558aaa36"
-        }
-      }
-    },
-    "a719774c20edd477": {
-      "name": "rosetta-6",
-      "tier": "obfuscated",
-      "profiles": 6,
-      "sections": {
-        "cases": {
-          "count": 62,
-          "names": "71da803dd38403ecd597e931ebe762f9c2edd759823530bd1a0912174c21bfaa"
-        },
-        "libraries": {
-          "count": 16,
-          "names": "fe1f0b3cc2f9a924fd718e3d0f4d60482ee4f4c28de877a8726c6e357dee2e70"
-        },
-        "generated": {
-          "count": 50,
-          "names": "505b401eaace217e0339b96fbed72880124037381d08513191f08752cd699a79"
-        },
-        "gauntlet": {
-          "count": 27,
-          "names": "ab337eee4140ec7e3c103af67c974c08a8181ffaee50fe22970daaa46598f614"
-        },
-        "mutants": {
-          "count": 50,
-          "names": "a88ed130acbd67c45f8b6872465bbe7b579d4d6201cb4626e39506bea4f0f474"
         }
       }
     },
