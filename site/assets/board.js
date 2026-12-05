@@ -22,6 +22,7 @@ async function board() {
 	suiteHistory(index, suiteOf, boardState.tier);
 }
 board();
+siteNotes().then(d => { document.getElementById("notes").innerHTML = notesBanner(d, d.notes || []); });
 
 // ---- every tier at once ----
 // the current suite's results as decompilers by tiers: a cell is that tier's score, tinted by it,

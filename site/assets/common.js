@@ -178,6 +178,25 @@ function officialResults() {
 	return officialIndex;
 }
 
+// notes.json: what to know before reading the board (timeouts, held runs, caps). The leaderboard
+// shows every note; a result page shows the ones for its run: listed in `runs` by file name, or
+// for its `decompiler` when the result is on the notes' suite.
+let siteNotesP;
+function siteNotes() {
+	siteNotesP ??= fetchJSON("notes.json").catch(() => ({ notes: [] }));
+	return siteNotesP;
+}
+function notesFor(data, run, decompiler, suite) {
+	return (data.notes || []).filter(n => (run && n.runs?.includes(run)) || (n.decompiler && n.decompiler === decompiler && suite === data.suite));
+}
+function notesBanner(data, notes) {
+	if (!notes.length) return "";
+	return `<details class="notes" open>
+		<summary>${icon("info")}<span>notes</span><small>${notes.length}${data.updated ? ` · updated ${esc(data.updated)}` : ""}</small><i class="caret" aria-hidden="true"></i></summary>
+		<ul>${notes.map(n => `<li>${esc(n.text)}</li>`).join("")}</ul>
+	</details>`;
+}
+
 async function sha256(bytes) {
 	if (!crypto.subtle) return null;
 	const digest = await crypto.subtle.digest("SHA-256", bytes);

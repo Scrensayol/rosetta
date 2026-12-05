@@ -336,6 +336,11 @@ async function show(bytes, source) {
 	const check = await verify(bytes, data);
 	document.title = `${data.decompiler.name} · rosetta ${data.suite.tier}`;
 	main.innerHTML = '<div class="result"><div class="sections"></div><aside class="side"></aside></div>';
+	// notes about this official run (timeouts, caps), above everything else
+	if (params.get("r")) siteNotes().then(d => {
+		const html = notesBanner(d, notesFor(d, params.get("r"), data.decompiler.name, data.suite.name));
+		if (html && current === data) main.insertAdjacentHTML("afterbegin", html);
+	});
 	const sections = main.querySelector(".sections");
 	data.sections.forEach((s, i) => sections.append(sectionView(s, i)));
 	const side = main.querySelector(".side");

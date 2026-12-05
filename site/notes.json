@@ -1,0 +1,31 @@
+{
+	"suite": "rosetta-6",
+	"updated": "2026-12-05",
+	"notes": [
+		{
+			"text": "a decompile that runs past 30 seconds counts as failed. sunberry's obfuscated and nightmare runs, and AnnonyA's and Tovek's obfuscated, were rerun alone after first running next to the web benches. most of their timeouts stayed (sunberry 630 and 526, AnnonyA 475, Tovek 150), so those are the decompilers' own.",
+			"runs": ["sunberry-obfuscated", "sunberry-nightmare", "annonya-obfuscated", "tovek-obfuscated"]
+		},
+		{
+			"text": "held back for a rerun, so not on the board yet: luarust's hard, obfuscated and nightmare tiers (its server answered slowly for hours, so timeouts land at every level, x1 included), and luarust's and Oracle's malformed (their adapters counted an HTTP error as a crash, but a web API can only fail malformed by hanging)."
+		},
+		{
+			"text": "still to come: Oracle's hard-full, obfuscated and nightmare tiers."
+		},
+		{
+			"text": "AnnonyA's hard-quick timeouts are its own: every one of them is at x7.",
+			"runs": ["annonya-hard-quick"]
+		},
+		{
+			"text": "the old core ran with its address space capped at 4 GiB, after one quick program took it to 4.7 GB. going over counts as a crash; its quick score is the same either way.",
+			"decompiler": "sunberry-old-core"
+		},
+		{
+			"text": "Composite ran as build luau 53262fd9d3d1 / rust 4584ff7834b5 for every tier. on hard-full both backends are wrong once at most: what they don't pass there they refuse (\"unstructured jump is not yet ported\").",
+			"decompiler": "composite"
+		},
+		{
+			"text": "each tier's total leaves out what's unusable for it: the matrix tier, for one, can't use programs an older compiler doesn't take. rosetta-6 shipped with a line-exact tier, removed 2026-12-04: it kept line numbers in error messages, so it failed output laid out to read well, the thing the readable tier asks for."
+		}
+	]
+}
