@@ -1,16 +1,17 @@
 {
 	"suite": "rosetta-6",
-	"updated": "2026-12-05",
+	"updated": "2026-12-06",
 	"notes": [
 		{
 			"text": "a decompile that runs past 30 seconds counts as failed. sunberry's obfuscated and nightmare runs, and AnnonyA's and Tovek's obfuscated, were rerun alone after first running next to the web benches. most of their timeouts stayed (sunberry 630 and 526, AnnonyA 475, Tovek 150), so those are the decompilers' own.",
 			"runs": ["sunberry-obfuscated", "sunberry-nightmare", "annonya-obfuscated", "tovek-obfuscated"]
 		},
 		{
-			"text": "held back for a rerun, so not on the board yet: luarust's hard, obfuscated and nightmare tiers (its server answered slowly for hours, so timeouts land at every level, x1 included), and luarust's and Oracle's malformed (their adapters counted an HTTP error as a crash, but a web API can only fail malformed by hanging)."
+			"text": "luarust's hard, obfuscated and nightmare tiers were rerun alone after its server answered slowly for hours on the first try. obfuscated and nightmare came back nearly clean (13 and 192 timeouts, down from 610 and 727). hard-quick and hard-full kept about the same timeouts both times (189 and 1,047), so those are luarust's own. luarust's and Oracle's malformed were rerun with an HTTP error counted as a refusal, since a web API can only fail malformed by hanging.",
+			"runs": ["luarust-hard-quick", "luarust-hard-full", "luarust-obfuscated", "luarust-nightmare", "luarust-malformed", "oracle-malformed"]
 		},
 		{
-			"text": "still to come: Oracle's hard-full, obfuscated and nightmare tiers."
+			"text": "still to come: Oracle's hard-full, obfuscated and nightmare tiers (running now)."
 		},
 		{
 			"text": "AnnonyA's hard-quick timeouts are its own: every one of them is at x7.",

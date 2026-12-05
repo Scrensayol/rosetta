@@ -716,6 +716,108 @@
       }
     },
     {
+      "file": "luarust-malformed.json",
+      "sha256": "9a7c98d6e063ec1bb01aab2541cdadef6fd31cdd9f2ae1ce973a5a77f4da1a76",
+      "decompiler": "luarust",
+      "version": "2.10",
+      "options": null,
+      "tier": "malformed",
+      "hash": "277deb8d2f9a7395",
+      "score": {
+        "passed": 1230,
+        "total": 1230
+      },
+      "totals": {
+        "pass": 1230
+      },
+      "same_calls": {
+        "passed": 0,
+        "total": 0
+      },
+      "same_output": null,
+      "created": "2026-12-05T05:46:01Z",
+      "seconds": 400.99,
+      "web": true,
+      "archived": false,
+      "levels": {
+        "1": {
+          "total": 205,
+          "passed": 205
+        },
+        "2": {
+          "total": 205,
+          "passed": 205
+        },
+        "3": {
+          "total": 205,
+          "passed": 205
+        },
+        "4": {
+          "total": 205,
+          "passed": 205
+        },
+        "5": {
+          "total": 205,
+          "passed": 205
+        },
+        "6": {
+          "total": 205,
+          "passed": 205
+        }
+      }
+    },
+    {
+      "file": "oracle-malformed.json",
+      "sha256": "ae390a5c89880aa0e7d245cea38838c4341c942cc77a6993ab927d9f5c864e33",
+      "decompiler": "oracle",
+      "version": "v2",
+      "options": null,
+      "tier": "malformed",
+      "hash": "277deb8d2f9a7395",
+      "score": {
+        "passed": 1230,
+        "total": 1230
+      },
+      "totals": {
+        "pass": 1230
+      },
+      "same_calls": {
+        "passed": 0,
+        "total": 0
+      },
+      "same_output": null,
+      "created": "2026-12-05T15:35:34Z",
+      "seconds": 1052.69,
+      "web": true,
+      "archived": false,
+      "levels": {
+        "1": {
+          "total": 205,
+          "passed": 205
+        },
+        "2": {
+          "total": 205,
+          "passed": 205
+        },
+        "3": {
+          "total": 205,
+          "passed": 205
+        },
+        "4": {
+          "total": 205,
+          "passed": 205
+        },
+        "5": {
+          "total": 205,
+          "passed": 205
+        },
+        "6": {
+          "total": 205,
+          "passed": 205
+        }
+      }
+    },
+    {
       "file": "composite-luau-full.json",
       "sha256": "c2f473c61a19ed0a1c5e0a1f5dd21dab96abc2b8d3ae64939ff3b38a68036149",
       "decompiler": "composite",
@@ -1139,6 +1241,55 @@
       "levels": null
     },
     {
+      "file": "luarust-obfuscated.json",
+      "sha256": "abae6c3cde596260fc7c8a229ebd797bf3b4d55a6e809f5d99593856886d39ae",
+      "decompiler": "luarust",
+      "version": "2.10",
+      "options": null,
+      "tier": "obfuscated",
+      "hash": "a719774c20edd477",
+      "score": {
+        "passed": 723,
+        "total": 742
+      },
+      "totals": {
+        "pass": 723,
+        "unusable": 488,
+        "refused": 6,
+        "decompile_failed": 13
+      },
+      "same_calls": {
+        "passed": 716,
+        "total": 723
+      },
+      "same_output": {
+        "passed": 717,
+        "total": 717
+      },
+      "created": "2026-12-05T13:22:42Z",
+      "seconds": 4682.73,
+      "web": true,
+      "archived": false,
+      "levels": {
+        "1": {
+          "total": 189,
+          "passed": 189
+        },
+        "3": {
+          "total": 328,
+          "passed": 328
+        },
+        "2": {
+          "total": 169,
+          "passed": 150
+        },
+        "4": {
+          "total": 56,
+          "passed": 56
+        }
+      }
+    },
+    {
       "file": "lua-expert-full.json",
       "sha256": "d30e8b00ef2786bc2fcb91ac50677c2fb78a9a5c8aafa5cd47b84404e93e9d44",
       "decompiler": "lua.expert",
@@ -1514,6 +1665,57 @@
       "levels": null
     },
     {
+      "file": "luarust-hard-full.json",
+      "sha256": "80da82b1f33e48776defef791a24f3b99d752d541b40c463dc7870e2d090c383",
+      "decompiler": "luarust",
+      "version": "2.10",
+      "options": null,
+      "tier": "hard-full",
+      "hash": "450b0321fe6b3a77",
+      "score": {
+        "passed": 10860,
+        "total": 12646
+      },
+      "totals": {
+        "pass": 10860,
+        "unusable": 20,
+        "refused": 24,
+        "decompile_failed": 1064,
+        "mismatch": 698
+      },
+      "same_calls": {
+        "passed": 10724,
+        "total": 10857
+      },
+      "same_output": null,
+      "created": "2026-12-05T12:04:30Z",
+      "seconds": 19048.41,
+      "web": true,
+      "archived": false,
+      "levels": {
+        "7": {
+          "total": 4213,
+          "passed": 2763
+        },
+        "2": {
+          "total": 2110,
+          "passed": 1901
+        },
+        "4": {
+          "total": 2107,
+          "passed": 2070
+        },
+        "1": {
+          "total": 2110,
+          "passed": 2084
+        },
+        "6": {
+          "total": 2106,
+          "passed": 2042
+        }
+      }
+    },
+    {
       "file": "tovek-observed.json",
       "sha256": "ab4f234568186356738f1bb2ec654254cccbbf71ee5ba0cd3f8140c7dce17e5b",
       "decompiler": "tovek",
@@ -1545,6 +1747,59 @@
       "web": false,
       "archived": false,
       "levels": null
+    },
+    {
+      "file": "luarust-hard-quick.json",
+      "sha256": "072f048e3ed5d92e1fc09f3faa0571b179c25d0ed2d8c8f8206ad7b2f9406004",
+      "decompiler": "luarust",
+      "version": "2.10",
+      "options": null,
+      "tier": "hard-quick",
+      "hash": "12b2813055eeb19d",
+      "score": {
+        "passed": 1018,
+        "total": 1257
+      },
+      "totals": {
+        "pass": 1018,
+        "unusable": 9,
+        "decompile_failed": 192,
+        "mismatch": 47
+      },
+      "same_calls": {
+        "passed": 1004,
+        "total": 1015
+      },
+      "same_output": {
+        "passed": 987,
+        "total": 987
+      },
+      "created": "2026-12-05T06:46:57Z",
+      "seconds": 3649.41,
+      "web": true,
+      "archived": false,
+      "levels": {
+        "7": {
+          "total": 418,
+          "passed": 241
+        },
+        "2": {
+          "total": 210,
+          "passed": 164
+        },
+        "4": {
+          "total": 210,
+          "passed": 205
+        },
+        "1": {
+          "total": 210,
+          "passed": 204
+        },
+        "6": {
+          "total": 209,
+          "passed": 204
+        }
+      }
     },
     {
       "file": "composite-luau-readable.json",
@@ -2081,6 +2336,48 @@
         "6": {
           "total": 205,
           "passed": 205
+        }
+      }
+    },
+    {
+      "file": "luarust-nightmare.json",
+      "sha256": "cf510460e71fc0f35fe266d2637e7d27303ceb0e5f290a69f4c8cdfee7179fdc",
+      "decompiler": "luarust",
+      "version": "2.10",
+      "options": null,
+      "tier": "nightmare",
+      "hash": "32d8b442d145c0c7",
+      "score": {
+        "passed": 479,
+        "total": 740
+      },
+      "totals": {
+        "pass": 479,
+        "unusable": 490,
+        "refused": 2,
+        "decompile_failed": 195,
+        "mismatch": 64
+      },
+      "same_calls": {
+        "passed": 475,
+        "total": 477
+      },
+      "same_output": {
+        "passed": 459,
+        "total": 459
+      },
+      "created": "2026-12-05T15:17:11Z",
+      "seconds": 6860.37,
+      "web": true,
+      "archived": false,
+      "levels": {
+        "7": {
+          "total": 380,
+          "passed": 202
+        },
+        "6": {
+          "total": 360,
+          "passed": 277
         }
       }
     },
