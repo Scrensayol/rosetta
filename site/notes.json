@@ -11,7 +11,8 @@
 			"runs": ["luarust-malformed", "luarust-obfuscated", "luarust-nightmare", "oracle-malformed"]
 		},
 		{
-			"text": "still to come: Oracle's hard-full, obfuscated and nightmare tiers (running now)."
+			"text": "still to come: Oracle's obfuscated and nightmare tiers. its hard-full took 12.4 hours with no timeouts, so its score there is its own.",
+			"runs": ["oracle-hard-full"]
 		},
 		{
 			"text": "AnnonyA's hard-quick timeouts are its own: every one of them is at x7.",

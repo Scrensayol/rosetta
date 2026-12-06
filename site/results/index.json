@@ -3565,6 +3565,58 @@
       }
     },
     {
+      "file": "oracle-hard-full.json",
+      "sha256": "d7586ccb09844f698fc520d9d8fb6d210bbf0f8d329741ca6a3bac7ee1e90463",
+      "decompiler": "oracle",
+      "version": "v2",
+      "options": null,
+      "tier": "hard-full",
+      "hash": "450b0321fe6b3a77",
+      "score": {
+        "passed": 4074,
+        "total": 12647
+      },
+      "totals": {
+        "pass": 4074,
+        "unusable": 19,
+        "refused": 999,
+        "decompile_failed": 6268,
+        "recompile_failed": 575,
+        "mismatch": 731
+      },
+      "same_calls": {
+        "passed": 4051,
+        "total": 4074
+      },
+      "same_output": null,
+      "created": "2026-12-06T07:30:39Z",
+      "seconds": 44615.29,
+      "web": true,
+      "archived": false,
+      "levels": {
+        "7": {
+          "total": 4213,
+          "passed": 22
+        },
+        "2": {
+          "total": 2110,
+          "passed": 1989
+        },
+        "4": {
+          "total": 2107,
+          "passed": 22
+        },
+        "1": {
+          "total": 2110,
+          "passed": 2027
+        },
+        "6": {
+          "total": 2107,
+          "passed": 14
+        }
+      }
+    },
+    {
       "file": "lua-expert-readable.json",
       "sha256": "3908b5e951c5514e39e5bb0d49cd6aef5dbcda08dc4d234c8a8a2fe7bd635074",
       "decompiler": "lua.expert",
