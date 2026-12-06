@@ -7,8 +7,8 @@
 			"runs": ["sunberry-obfuscated", "sunberry-nightmare", "annonya-obfuscated", "tovek-obfuscated"]
 		},
 		{
-			"text": "luarust's hard, obfuscated and nightmare tiers were rerun alone after its server answered slowly for hours on the first try. obfuscated and nightmare came back nearly clean (13 and 192 timeouts, down from 610 and 727). hard-quick and hard-full kept about the same timeouts both times (189 and 1,047), so those are luarust's own. luarust's and Oracle's malformed were rerun with an HTTP error counted as a refusal, since a web API can only fail malformed by hanging.",
-			"runs": ["luarust-hard-quick", "luarust-hard-full", "luarust-obfuscated", "luarust-nightmare", "luarust-malformed", "oracle-malformed"]
+			"text": "luarust is on 2.11 for every tier, benched 2026-12-06 the night it shipped (up from 2.10: hard-full 85.9% → 99.9%, matrix 43.7% → 99.8%, nightmare 64.7% → 92.8%). it ran next to Oracle's bench, so a few of its timeouts may be the two sharing a laptop: 12 on malformed, 37 on obfuscated and 38 on nightmare, where 2.10 alone had 0, 13 and 192. luarust's and Oracle's malformed count an HTTP error as a refusal, since a web API can only fail malformed by hanging.",
+			"runs": ["luarust-malformed", "luarust-obfuscated", "luarust-nightmare", "oracle-malformed"]
 		},
 		{
 			"text": "still to come: Oracle's hard-full, obfuscated and nightmare tiers (running now)."
