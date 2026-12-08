@@ -517,6 +517,13 @@ pub fn run_env(bytecode: &[u8], library: Option<&Library>, watch: Extra) -> Obse
     let env = watch.env;
     let lua = Lua::new();
     let _ = lua.set_memory_limit(64 << 20);
+    // Luau's GC starts a cycle at a heap size it works out from how fast the program allocated,
+    // timed with the wall clock, so how far the heap grows before a collection depended on how
+    // fast the machine was, and a program near the memory limit ran out of it on some runs and
+    // not on others. With a goal of 100% the trigger is the heap's own size (to within the 99
+    // bytes the goal's rounding leaves), whatever the clock says
+    // SAFETY: lua_gc only sets the goal on the state exec_raw hands over
+    unsafe { lua.exec_raw::<()>((), |state| { mlua::ffi::lua_gc(state, mlua::ffi::LUA_GCSETGOAL, 100); }) }.expect("set the GC goal");
 
     let log = Rc::new(RefCell::new(Vec::new()));
     let steps = Rc::new(Cell::new(0u64));
