@@ -195,7 +195,7 @@ deterministic and runs.
 | s4 | + every hint lies: `GETIMPORT`'s AUX path and its constant name different functions; `FORGPREP_NEXT` and `FORGPREP_INEXT` trade places and the loop's ipairs bit flips (the bit decides how the VM walks the table, the opcode doesn't); captures by reference become captures by value; `NEWCLOSURE` and `DUPCLOSURE` trade places (`DUPCLOSURE` hands back the same closure while its upvalues are the same); `NEWTABLE`'s size hints change, which decides what `#` says of a table with holes and the order `pairs` walks it in |
 
 The profiles are `O0g1+s4`, `O1g1+s1`, `O2g1+s2`, `O0g2+s4`, `O1g2+s3` and `O2g2+s4`. `-O0` has no
-fast calls, so it gets the top level for the other lies. About 45% of spoofs change what a
+fast calls, so it gets the top level for the other lies. About 40% of spoofs change what a
 program prints.
 
 ### Hidden tests

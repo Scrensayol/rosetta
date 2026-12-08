@@ -36,7 +36,13 @@ use crate::{
 
 pub const LEVELS: u8 = 4;
 // Bump when a rewrite changes: the spoof tier's fingerprint includes it
-pub const VERSION: &str = "spoof-1";
+pub const VERSION: &str = "spoof-2";
+
+// Builtins whose fast path turns its arguments down when the GC is due (luaC_needsGC in
+// lbuiltins.cpp: string.char, string.sub, tostring, table.create). Whether their fallback runs
+// depends on how much the program has allocated, which a decompile that's right still changes, so
+// their fast calls are left alone
+const GC_SENSITIVE: [u8; 4] = [42, 45, 63, 133];
 
 const GETIMPORT: u8 = 12;
 const CLOSEUPVALS: u8 = 11;
@@ -292,7 +298,7 @@ fn spoof_proto(strings: &mut Vec<Vec<u8>>, p: &mut Proto, written: &[Vec<bool>],
             continue;
         }
         let Some(call) = ins[k].target else { continue };
-        if ins[call].op != op::CALL {
+        if ins[call].op != op::CALL || GC_SENSITIVE.contains(&ins[k].a()) {
             continue;
         }
         // 1: the function the fallback calls, loaded between the fast call and its CALL
