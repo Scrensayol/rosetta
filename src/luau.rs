@@ -1,6 +1,7 @@
 use std::{
     cell::{Cell, RefCell},
     collections::HashMap,
+    ffi::c_int,
     fmt,
     rc::Rc,
     time::{Duration, Instant},
@@ -292,6 +293,20 @@ impl Observation {
     }
 }
 
+// Roblox's objects (Instances, signals, CFrames and the rest) as userdata whose metatable names
+// their type in __type, which Luau's typeof reads, so typeof(game) is "Instance" as on Roblox even
+// when typeof runs as a FASTCALL. A newproxy can't do that: typeof ignores __type on a proxy
+// SAFETY: called by Luau with its arguments on the stack
+unsafe extern "C-unwind" fn newobject(state: *mut mlua::ffi::lua_State) -> c_int {
+    unsafe {
+        mlua::ffi::luaL_checktype(state, 1, mlua::ffi::LUA_TTABLE);
+        let _ = mlua::ffi::lua_newuserdatatagged(state, 0, 0);
+        mlua::ffi::lua_pushvalue(state, 1);
+        mlua::ffi::lua_setmetatable(state, -2);
+    }
+    1
+}
+
 // Runs once in every VM, before the prelude and the program: the standard library functions that
 // change something (a table, a metatable, a buffer, which coroutine runs) are wrapped so calling
 // one is recorded first. Pure functions are left alone: what they return already shows in what the
@@ -545,7 +560,9 @@ pub fn run_env(bytecode: &[u8], library: Option<&Library>, watch: Extra) -> Obse
     // the step budget starts: setting up the world isn't the program's work
     static ROBLOX_CODE: std::sync::OnceLock<Vec<u8>> = std::sync::OnceLock::new();
     let roblox = ROBLOX_CODE.get_or_init(|| compile(ROBLOX, Profile::new(1, 1)).expect("the Roblox environment compiles"));
-    let hooks = lua.load(&roblox[..]).set_mode(ChunkMode::Binary).set_name("=roblox").call::<mlua::Table>(()).expect("the Roblox environment runs");
+    // SAFETY: newobject is a C function that only uses the stack Luau gives it
+    let newobject = unsafe { lua.create_c_function(newobject) }.unwrap();
+    let hooks = lua.load(&roblox[..]).set_mode(ChunkMode::Binary).set_name("=roblox").call::<mlua::Table>((newobject, lua.globals())).expect("the Roblox environment runs");
     lua.set_type_metatable::<mlua::Vector>(Some(hooks.get::<mlua::Table>("vectorMeta").unwrap()));
     let run = hooks.get::<mlua::Function>("run").unwrap();
     let dump = hooks.get::<mlua::Function>("dump").unwrap();

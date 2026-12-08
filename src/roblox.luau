@@ -12,6 +12,10 @@
 -- run (the main chunk, as a thread, then everything it scheduled), dump (the game tree, every
 -- property that isn't its default) and the vector type's metatable.
 
+-- luau.rs hands over newobject (a userdata with the metatable given) and the globals, which it
+-- installs its own into: getfenv would turn the VM's fast paths off
+local newobject, globals = ...
+
 local print = print
 local tinsert, tremove, tsort, tconcat, tpack, tunpack, tfind, tclone, tfreeze =
 	table.insert, table.remove, table.sort, table.concat, table.pack, table.unpack, table.find, table.clone, table.freeze
@@ -19,8 +23,8 @@ local cocreate, coresume, costatus, corunning, coyield, coclose, coisyieldable =
 	coroutine.create, coroutine.resume, coroutine.status, coroutine.running, coroutine.yield, coroutine.close, coroutine.isyieldable
 local setmt, getmt, rawget, rawset, rawequal = setmetatable, getmetatable, rawget, rawset, rawequal
 local vcreate = vector.create
-local type, rawtypeof, tostring, tonumber, pairs, ipairs, next, select, error, pcall, newproxy =
-	type, typeof, tostring, tonumber, pairs, ipairs, next, select, error, pcall, newproxy
+local type, typeof, tostring, tonumber, pairs, ipairs, next, select, error, pcall =
+	type, typeof, tostring, tonumber, pairs, ipairs, next, select, error, pcall
 
 local FRAME = 1 / 60
 -- the scheduler stops after two virtual minutes, whatever is still waiting
@@ -32,34 +36,22 @@ local LOCKED = "The metatable is locked"
 local hooks = {}
 
 ---------------------------------------------------------------------------------------------------
--- userdata with their own __index, the way Roblox's types are
-
--- typeof doesn't read __type off a newproxy, so a proxy's type is kept here
-local kinds = setmt({}, { __mode = "k" })
+-- userdata with their own __index, the way Roblox's types are, and their type in __type, which
+-- Luau's own typeof reads (Vector3, Luau's vector, gets it from the vector metatable below)
 
 local function proxy(kind, index, extra)
-	local p = newproxy(true)
-	local mt = getmt(p)
-	mt.__index = index
+	local mt = { __index = index }
 	if extra then
 		for k, v in extra do
 			mt[k] = v
 		end
 	end
+	mt.__type = kind
 	mt.__metatable = LOCKED
-	kinds[p] = kind
-	return p
+	return newobject(mt)
 end
 
-local function kindOf(v)
-	local t = rawtypeof(v)
-	if t == "vector" then
-		return "Vector3"
-	elseif t == "userdata" then
-		return kinds[v] or t
-	end
-	return t
-end
+local kindOf = typeof
 
 ---------------------------------------------------------------------------------------------------
 -- the scheduler: a virtual clock in whole frames, threads waiting for a frame
@@ -329,7 +321,7 @@ end
 -- Z don't cover
 local vmag, vunit, vcross, Vector3
 do
-local V3 = {}
+local V3 = { __type = "Vector3" }
 local function vx(v) return v.X end
 function vmag(v)
 	return math.sqrt(v.X * v.X + v.Y * v.Y + v.Z * v.Z)
@@ -3176,7 +3168,7 @@ end
 ---------------------------------------------------------------------------------------------------
 -- globals
 
-local G = getfenv(0)
+local G = globals
 G.game = game
 G.Game = game
 G.workspace = workspace
@@ -3210,9 +3202,6 @@ G.warn = function(...)
 		parts[i] = tostring(parts[i])
 	end
 	print("warn: " .. tconcat(parts, " ", 1, parts.n))
-end
-G.typeof = function(v)
-	return kindOf(v)
 end
 local osClock = function() return now() end
 local os = tclone(G.os)
