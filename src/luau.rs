@@ -639,6 +639,10 @@ return function(name)
 end
 "#;
 
+// Every module loads with the program's globals, where Roblox gives each script its own. So the
+// fast paths are on or off for all of a graph at once: a getfenv or setfenv in one module turns
+// them off in every module (see set_fast_paths). Only bytecode that's tampered with across modules
+// could tell; modules with globals of their own would close that gap
 fn module_require(lua: &Lua, modules: Vec<(String, Vec<u8>)>) -> mlua::Result<mlua::Function> {
     static CODE: std::sync::OnceLock<Vec<u8>> = std::sync::OnceLock::new();
     let code = CODE.get_or_init(|| compile(REQUIRE, Profile::new(1, 1)).expect("require compiles"));
@@ -738,6 +742,9 @@ pub fn run_env(bytecode: &[u8], library: Option<&Library>, watch: Extra) -> Obse
     static PRELUDE: std::sync::OnceLock<Vec<u8>> = std::sync::OnceLock::new();
     let prelude = PRELUDE.get_or_init(|| compile(crate::generator::PRELUDE, Profile::new(1, 1)).expect("prelude compiles"));
     lua.load(&prelude[..]).set_mode(ChunkMode::Binary).set_name("=prelude").exec().expect("prelude runs");
+    // the program, its modules and a library's tests load after this, so their imports resolve
+    // with the fast paths on, and to the tracer's wrappers
+    set_fast_paths(&lua);
 
 
     let mut returned = Vec::new();

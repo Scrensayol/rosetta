@@ -65,6 +65,12 @@ virtual minutes, then `BindToClose`. What changed in the game tree and the data 
 of what has to match. It isn't Roblox, but it doesn't have to be: the original and the decompile
 run in the same one.
 
+Programs run with Luau's fast paths on, as on Roblox: a builtin called as a FASTCALL runs without
+calling whatever its global holds, and imports are looked up once, when the chunk loads. A program
+that calls `getfenv` or `setfenv` turns them off for itself, as it would on Roblox, and the
+observed tier's environment turns them off too. Roblox's types are userdata that name their type
+in `__type`, so Luau's own `typeof` says `Instance` or `Vector3` even when it runs as a FASTCALL.
+
 ## Programs
 
 - **cases/**: hand-written programs aimed at what decompilers get wrong: inlining, loop exits,
@@ -118,7 +124,8 @@ strong decompiler got wrong when they were searched for (`GAUNTLET` in
 [src/bench.rs](src/bench.rs)). A case split by `--- module: <name>` lines is a module graph: each
 module is compiled, decompiled and recompiled on its own, and `require` (as Roblox's: once, one
 value, a cycle errors) loads them, the originals for what the program has to do and the
-recompiled ones for what it did.
+recompiled ones for what it did. Unlike Roblox, where every script has globals of its own, a
+graph's modules share one set, so a `getfenv` in one module turns the fast paths off in all of them.
 
 `bench` writes `<name>-<tier>.json` with every program's verdict at every profile.
 `--options name=...` records the settings a decompiler ran with, which the result page shows. `--gallery`
