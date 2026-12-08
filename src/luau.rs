@@ -908,6 +908,18 @@ pub fn normalize(text: &str, addresses: &mut HashMap<String, usize>) -> String {
                 continue;
             }
         }
+        // Windows writes a %p address without 0x: 16 hex digits, after "table: " and the like
+        if i >= 2 && &bytes[i - 2..i] == b": " {
+            let hex = bytes[i..].iter().take_while(|b| b.is_ascii_hexdigit()).count();
+            if hex == 16 {
+                let address = format!("0x{}", text[i..i + 16].to_ascii_lowercase());
+                let next = addresses.len() + 1;
+                let index = *addresses.entry(address).or_insert(next);
+                out.push_str(&format!("0x#{index}"));
+                i += 16;
+                continue;
+            }
+        }
         let c = text[i..].chars().next().unwrap();
         out.push(c);
         i += c.len_utf8();
