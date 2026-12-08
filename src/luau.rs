@@ -1132,8 +1132,10 @@ pub fn normalize(text: &str, addresses: &mut HashMap<String, usize>) -> String {
                 continue;
             }
         }
-        // Windows writes a %p address without 0x: 16 hex digits, after "table: " and the like
-        if i >= 2 && &bytes[i - 2..i] == b": " {
+        // Windows writes a %p address without 0x: 16 hex digits, after "table: " and the like. Only
+        // there: elsewhere 16 hex digits after ": " are a program's own output, and folding them into
+        // an address number would let two different values compare equal
+        if cfg!(windows) && i >= 2 && &bytes[i - 2..i] == b": " {
             let hex = bytes[i..].iter().take_while(|b| b.is_ascii_hexdigit()).count();
             if hex == 16 {
                 let address = format!("0x{}", text[i..i + 16].to_ascii_lowercase());
