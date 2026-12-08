@@ -1,0 +1,4 @@
+# Rosetta hashes program sources byte for byte (the suite fingerprint in bench.rs), so every
+# checkout keeps text files as the repository has them, with LF line endings, whatever
+# core.autocrlf says
+* text=auto eol=lf
