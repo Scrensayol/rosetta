@@ -1,7 +1,7 @@
 use std::{
     cell::{Cell, RefCell},
     collections::HashMap,
-    ffi::c_int,
+    ffi::{CStr, c_char, c_int},
     fmt,
     rc::Rc,
     time::{Duration, Instant},
@@ -293,6 +293,135 @@ impl Observation {
     }
 }
 
+// What a run records, for the tracer's Lua wrappers (TRACER's record) and the native ones around
+// the fast paths (native/fastcalls.cpp) alike: the calls in order, and the run's own numbering of
+// addresses (an error message passed along carries a line number, a table's tostring an address)
+struct Trace {
+    calls: Rc<RefCell<Calls>>,
+    addresses: HashMap<String, usize>,
+}
+
+// A run is on one thread from start to end, so the thread's trace is the run's. None: nothing on
+// this thread records, and the native wrappers only pass the call on
+thread_local! {
+    static TRACE: RefCell<Option<Trace>> = const { RefCell::new(None) };
+}
+
+// Records on this thread until dropped
+struct Tracing;
+
+impl Tracing {
+    fn start(calls: Rc<RefCell<Calls>>) -> Tracing {
+        TRACE.with(|t| *t.borrow_mut() = Some(Trace { calls, addresses: HashMap::new() }));
+        Tracing
+    }
+}
+
+impl Drop for Tracing {
+    fn drop(&mut self) {
+        TRACE.with(|t| *t.borrow_mut() = None);
+    }
+}
+
+fn trace(name: &str, args: impl Iterator<Item = String>) {
+    TRACE.with(|t| {
+        if let Some(t) = t.borrow_mut().as_mut() {
+            // line numbers and addresses normalized before anything is cut short
+            let args = args.map(|a| clip(&normalize(&a, &mut t.addresses))).collect::<Vec<_>>();
+            t.calls.borrow_mut().push(format!("{name}({})", args.join(", ")));
+        }
+    });
+}
+
+// An argument a fast path got, as native/fastcalls.cpp's RosettaArg has it
+#[repr(C)]
+struct FastArg {
+    tag: c_int,
+    boolean: c_int,
+    number: f64,
+    vector: [f32; 3],
+    bytes: *const u8,
+    length: usize,
+}
+
+// the argument as shallow_full writes the same value
+fn fast_arg_text(a: &FastArg) -> String {
+    use mlua::{Value, ffi};
+    match a.tag {
+        ffi::LUA_TSTRING => {
+            // SAFETY: the string's bytes, alive for the call being recorded
+            let bytes = if a.length == 0 { &[][..] } else { unsafe { std::slice::from_raw_parts(a.bytes, a.length) } };
+            format!("{:?}", String::from_utf8_lossy(bytes))
+        }
+        ffi::LUA_TNIL => shallow(&Value::Nil),
+        ffi::LUA_TBOOLEAN => shallow(&Value::Boolean(a.boolean != 0)),
+        ffi::LUA_TNUMBER => shallow(&Value::Number(a.number)),
+        ffi::LUA_TVECTOR => shallow(&Value::Vector(mlua::Vector::new(a.vector[0], a.vector[1], a.vector[2]))),
+        ffi::LUA_TLIGHTUSERDATA => "lightuserdata".into(),
+        ffi::LUA_TTABLE => "table".into(),
+        ffi::LUA_TFUNCTION => "function".into(),
+        ffi::LUA_TUSERDATA => "userdata".into(),
+        ffi::LUA_TTHREAD => "thread".into(),
+        ffi::LUA_TBUFFER => "buffer".into(),
+        _ => "other".into(),
+    }
+}
+
+// native/fastcalls.cpp's side of the trace
+#[unsafe(no_mangle)]
+extern "C" fn rosetta_tracing() -> bool {
+    TRACE.with(|t| t.borrow().is_some())
+}
+
+#[unsafe(no_mangle)]
+unsafe extern "C" fn rosetta_trace(label: *const c_char, args: *const FastArg, count: c_int) {
+    // SAFETY: a label the wrapper keeps for the process, and count arguments it described
+    let label = unsafe { CStr::from_ptr(label) }.to_string_lossy();
+    let args = if count <= 0 { &[][..] } else { unsafe { std::slice::from_raw_parts(args, count as usize) } };
+    trace(&label, args.iter().map(fast_arg_text));
+}
+
+unsafe extern "C" {
+    fn rosetta_wrap_fastcalls() -> c_int;
+}
+
+// Wraps the traced builtins' fast paths, once per process, and checks that the wrappers read
+// values the way this Luau lays them out: a few fast calls on a bare VM (no Lua wrappers, so only
+// the fast paths record) have to come back exactly as the tracer writes them
+fn wrap_fastcalls() {
+    static WRAPPED: std::sync::Once = std::sync::Once::new();
+    WRAPPED.call_once(|| {
+        // SAFETY: swaps luauF_table's entries once; nothing reads them until a program runs
+        assert_eq!(unsafe { rosetta_wrap_fastcalls() }, 0, "the fast path table can't be made writable");
+        const CHECK: &str = r#"
+local t = {}
+table.insert(t, 1)
+setmetatable(t, {})
+rawset(t, "k", true)
+local b = buffer.create(16)
+buffer.writei8(b, 0, -1)
+buffer.writef64(b, 8, 0.5)
+"#;
+        let expected = ["table.insert(table, 1)", "setmetatable(table, table)", "rawset(table, \"k\", true)", "buffer.writeu8(buffer, 0, -1)", "buffer.writef64(buffer, 8, 0.5)"];
+        let lua = Lua::new();
+        set_fast_paths(&lua);
+        let calls = Rc::new(RefCell::new(Calls::default()));
+        let tracing = Tracing::start(calls.clone());
+        lua.load(&compile(CHECK, Profile::new(1, 1)).expect("the fast path check compiles")[..]).set_mode(ChunkMode::Binary).exec().expect("the fast path check runs");
+        drop(tracing);
+        assert_eq!(calls.borrow().first, expected, "the fast path wrappers (native/fastcalls.cpp) don't read this Luau's values right");
+    });
+}
+
+// Programs run with the VM's fast paths on (FASTCALL builtins, imports resolved when a chunk
+// loads), as on Roblox. They're on while the globals are flagged safe, which only getfenv and
+// setfenv undo: a program that calls either turns them off for itself, as it would on Roblox, and
+// so does the observed environment, which replaces the program's globals with a proxy (ENV_PROXY)
+fn set_fast_paths(lua: &Lua) {
+    // SAFETY: lua_setsafeenv only flags the globals of the state exec_raw hands over
+    unsafe { lua.exec_raw::<()>((), |state| mlua::ffi::lua_setsafeenv(state, mlua::ffi::LUA_GLOBALSINDEX, 1)) }.expect("turn the fast paths on");
+}
+
 // Roblox's objects (Instances, signals, CFrames and the rest) as userdata whose metatable names
 // their type in __type, which Luau's typeof reads, so typeof(game) is "Instance" as on Roblox even
 // when typeof runs as a FASTCALL. A newproxy can't do that: typeof ignores __type on a proxy
@@ -311,14 +440,18 @@ unsafe extern "C-unwind" fn newobject(state: *mut mlua::ffi::lua_State) -> c_int
 // change something (a table, a metatable, a buffer, which coroutine runs) are wrapped so calling
 // one is recorded first. Pure functions are left alone: what they return already shows in what the
 // program does, and the compiler folds some of them away when their arguments are constants, so
-// two faithful programs can call them a different number of times. Calling getfenv turns off the
-// VM's fast paths for builtins (FASTCALL, imports resolved when the chunk loads), so a call
-// reaches its wrapper whatever shape the code making it has. math.random is seeded the same way
-// every time, so a program drawing random numbers does the same thing run after run.
+// two faithful programs can call them a different number of times. Programs run with the VM's fast
+// paths on, so a builtin called through a FASTCALL never reaches these wrappers: its fast path is
+// wrapped natively instead (native/fastcalls.cpp), recording the same thing, so a call is recorded
+// whatever shape the code making it has. buffer.writei8 shares its fast path with writeu8, which
+// can't tell them apart, so both are recorded as writeu8 (and the 16 and 32 bit pairs alike).
+// It gets the globals rather than calling getfenv, which would turn the fast paths off. math.random
+// is seeded the same way every time, so a program drawing random numbers does the same thing run
+// after run.
 const TRACER: &str = r#"
-local record = ...
-local env = getfenv(1)
+local record, env = ...
 math.randomseed(1)
+local unsigned = { writei8 = "writeu8", writei16 = "writeu16", writei32 = "writeu32" }
 local traced = {
 	table = { "insert", "remove", "sort", "clear", "move", "freeze" },
 	coroutine = { "create", "resume", "yield", "wrap", "close" },
@@ -334,7 +467,7 @@ for lib, names in traced do
 		for _, name in names do
 			local f = t[name]
 			if type(f) == "function" then
-				local label = if lib == "_G" then name else lib .. "." .. name
+				local label = if lib == "_G" then name else lib .. "." .. (unsigned[name] or name)
 				t[name] = function(...)
 					record(label, ...)
 					return f(...)
@@ -530,6 +663,7 @@ pub fn run_with(bytecode: &[u8], library: Option<&Library>) -> Observation {
 // run_with, watched the way the profile's extras say: in the observed environment (env)
 pub fn run_env(bytecode: &[u8], library: Option<&Library>, watch: Extra) -> Observation {
     let env = watch.env;
+    wrap_fastcalls();
     let lua = Lua::new();
     let _ = lua.set_memory_limit(64 << 20);
 
@@ -562,6 +696,8 @@ pub fn run_env(bytecode: &[u8], library: Option<&Library>, watch: Extra) -> Obse
     let roblox = ROBLOX_CODE.get_or_init(|| compile(ROBLOX, Profile::new(1, 1)).expect("the Roblox environment compiles"));
     // SAFETY: newobject is a C function that only uses the stack Luau gives it
     let newobject = unsafe { lua.create_c_function(newobject) }.unwrap();
+    // native/fastcalls.cpp knows the environment's code by this chunk name, and leaves its fast
+    // calls unrecorded
     let hooks = lua.load(&roblox[..]).set_mode(ChunkMode::Binary).set_name("=roblox").call::<mlua::Table>((newobject, lua.globals())).expect("the Roblox environment runs");
     lua.set_type_metatable::<mlua::Vector>(Some(hooks.get::<mlua::Table>("vectorMeta").unwrap()));
     let run = hooks.get::<mlua::Function>("run").unwrap();
@@ -586,22 +722,18 @@ pub fn run_env(bytecode: &[u8], library: Option<&Library>, watch: Extra) -> Obse
     }
 
     let calls = Rc::new(RefCell::new(Calls::default()));
+    // this thread records from here on, through the Lua wrappers and the fast paths' alike
+    let _tracing = Tracing::start(calls.clone());
     {
         static TRACER_CODE: std::sync::OnceLock<Vec<u8>> = std::sync::OnceLock::new();
         let tracer = TRACER_CODE.get_or_init(|| compile(TRACER, Profile::new(1, 1)).expect("tracer compiles"));
-        let calls = calls.clone();
-        // its own numbering of addresses, like the log's: an error message passed along carries
-        // a line number, a table's tostring an address
-        let mut addresses = HashMap::new();
         let record = lua
-            .create_function_mut(move |_, (name, args): (String, MultiValue)| {
-                // line numbers and addresses normalized before anything is cut short
-                let args = args.iter().map(|v| clip(&normalize(&shallow_full(v), &mut addresses))).collect::<Vec<_>>();
-                calls.borrow_mut().push(format!("{name}({})", args.join(", ")));
+            .create_function(|_, (name, args): (String, MultiValue)| {
+                trace(&name, args.iter().map(shallow_full));
                 Ok(())
             })
             .unwrap();
-        lua.load(&tracer[..]).set_mode(ChunkMode::Binary).set_name("=tracer").call::<()>(record).expect("tracer runs");
+        lua.load(&tracer[..]).set_mode(ChunkMode::Binary).set_name("=tracer").call::<()>((record, lua.globals())).expect("tracer runs");
     }
     static PRELUDE: std::sync::OnceLock<Vec<u8>> = std::sync::OnceLock::new();
     let prelude = PRELUDE.get_or_init(|| compile(crate::generator::PRELUDE, Profile::new(1, 1)).expect("prelude compiles"));
