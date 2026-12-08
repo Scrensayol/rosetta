@@ -81,4 +81,6 @@ The libraries themselves are untouched. In the specs:
   ServerScriptService, and with `require(script.Parent)` naming the library.
 - **inspect.lua**: `spec/unindent.lua` is inlined. "does not allow collecting weak tables while
   they are being inspected" is left out: it needs `collectgarbage('stop')`, which Luau doesn't
-  have, and without it the result depends on when the collector runs.
+  have, and without it the result depends on when the collector runs. "allows changing the global
+  tostring" calls the replaced global as `_G.tostring(...)`: programs run with Luau's fast paths
+  on, as on Roblox, where a plain `tostring(...)` runs the builtin whatever the global holds.
