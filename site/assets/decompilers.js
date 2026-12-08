@@ -7,7 +7,7 @@ nav("decompilers");
 const safeLogo = p => /^assets\/logos\/[\w.-]+\.(svg|png)$/.test(p || "") ? p : null;
 const ACCESS = { web: "web", "local binary": "local", "self-hosted": "self-hosted" };
 // the tiers a card shows a bar for, when they've run
-const CARD_TIERS = ["quick", "full", "hard-full", "obfuscated", "nightmare", "readable"];
+const CARD_TIERS = ["quick", "full", "spoof", "hard-full", "obfuscated", "nightmare", "readable"];
 const FILTERS = [
 	["all", () => true],
 	["web", c => c.info?.access === "web"],

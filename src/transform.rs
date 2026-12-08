@@ -44,6 +44,9 @@ use crate::{
     rng::Rng,
 };
 
+#[path = "spoof.rs"]
+pub mod spoof;
+
 pub const LEVELS: u8 = 7;
 // Bump when a rewrite changes: the hard tier's fingerprint includes it
 pub const VERSION: &str = "transform-7";

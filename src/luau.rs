@@ -54,6 +54,10 @@ pub struct Extra {
     pub compiler: u16,
     // not a compiler option: a pass also has to read like the original (see quality::readable)
     pub readable: u8,
+    // not a compiler option: the bytecode's hints are made to lie at this level after compiling
+    // (see spoof.rs), and the program runs in a safe environment, as Roblox runs scripts, so the
+    // VM goes by the hints it goes by
+    pub spoof: u8,
 }
 
 pub const MUTABLE_GLOBALS: [&str; 8] = ["math", "string", "table", "bit32", "buffer", "utf8", "os", "coroutine"];
@@ -84,6 +88,7 @@ impl Extra {
                 "k" => extra.compiler = value.parse().ok().filter(|v| MATRIX.contains(v))?,
                 "r" => extra.readable = value.parse().ok().filter(|v| *v == 1)?,
                 "y" => extra.typed = value.parse().ok().filter(|v| *v == 1)?,
+                "s" => extra.spoof = value.parse().ok().filter(|v| (1..=crate::transform::spoof::LEVELS).contains(v))?,
                 "b" => extra.broken = value.parse().ok().filter(|v| (1..=crate::malformed::KINDS).contains(v))?,
                 _ => return None,
             }
@@ -95,7 +100,7 @@ impl Extra {
 
 impl fmt::Display for Extra {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
-        for (flag, value) in [("c", self.coverage as u32), ("t", self.type_info as u32), ("m", self.mutable as u32), ("d", self.disabled as u32), ("x", self.transform as u32), ("o", self.obfuscate as u32), ("e", self.env as u32), ("b", self.broken as u32), ("y", self.typed as u32), ("k", self.compiler as u32), ("r", self.readable as u32)] {
+        for (flag, value) in [("c", self.coverage as u32), ("t", self.type_info as u32), ("m", self.mutable as u32), ("d", self.disabled as u32), ("x", self.transform as u32), ("o", self.obfuscate as u32), ("e", self.env as u32), ("b", self.broken as u32), ("y", self.typed as u32), ("k", self.compiler as u32), ("r", self.readable as u32), ("s", self.spoof as u32)] {
             if value != 0 {
                 write!(f, "+{flag}{value}")?;
             }
@@ -106,12 +111,12 @@ impl fmt::Display for Extra {
 
 impl Profile {
     pub const ALL: [Profile; 6] = [
-        Profile { opt: 0, debug: 1, extra: Extra { coverage: 0, type_info: 0, mutable: 0, disabled: 0, transform: 0, obfuscate: 0, env: 0, broken: 0, typed: 0, compiler: 0, readable: 0 } },
-        Profile { opt: 1, debug: 1, extra: Extra { coverage: 0, type_info: 0, mutable: 0, disabled: 0, transform: 0, obfuscate: 0, env: 0, broken: 0, typed: 0, compiler: 0, readable: 0 } },
-        Profile { opt: 2, debug: 1, extra: Extra { coverage: 0, type_info: 0, mutable: 0, disabled: 0, transform: 0, obfuscate: 0, env: 0, broken: 0, typed: 0, compiler: 0, readable: 0 } },
-        Profile { opt: 0, debug: 2, extra: Extra { coverage: 0, type_info: 0, mutable: 0, disabled: 0, transform: 0, obfuscate: 0, env: 0, broken: 0, typed: 0, compiler: 0, readable: 0 } },
-        Profile { opt: 1, debug: 2, extra: Extra { coverage: 0, type_info: 0, mutable: 0, disabled: 0, transform: 0, obfuscate: 0, env: 0, broken: 0, typed: 0, compiler: 0, readable: 0 } },
-        Profile { opt: 2, debug: 2, extra: Extra { coverage: 0, type_info: 0, mutable: 0, disabled: 0, transform: 0, obfuscate: 0, env: 0, broken: 0, typed: 0, compiler: 0, readable: 0 } },
+        Profile { opt: 0, debug: 1, extra: Extra { coverage: 0, type_info: 0, mutable: 0, disabled: 0, transform: 0, obfuscate: 0, env: 0, broken: 0, typed: 0, compiler: 0, readable: 0, spoof: 0 } },
+        Profile { opt: 1, debug: 1, extra: Extra { coverage: 0, type_info: 0, mutable: 0, disabled: 0, transform: 0, obfuscate: 0, env: 0, broken: 0, typed: 0, compiler: 0, readable: 0, spoof: 0 } },
+        Profile { opt: 2, debug: 1, extra: Extra { coverage: 0, type_info: 0, mutable: 0, disabled: 0, transform: 0, obfuscate: 0, env: 0, broken: 0, typed: 0, compiler: 0, readable: 0, spoof: 0 } },
+        Profile { opt: 0, debug: 2, extra: Extra { coverage: 0, type_info: 0, mutable: 0, disabled: 0, transform: 0, obfuscate: 0, env: 0, broken: 0, typed: 0, compiler: 0, readable: 0, spoof: 0 } },
+        Profile { opt: 1, debug: 2, extra: Extra { coverage: 0, type_info: 0, mutable: 0, disabled: 0, transform: 0, obfuscate: 0, env: 0, broken: 0, typed: 0, compiler: 0, readable: 0, spoof: 0 } },
+        Profile { opt: 2, debug: 2, extra: Extra { coverage: 0, type_info: 0, mutable: 0, disabled: 0, transform: 0, obfuscate: 0, env: 0, broken: 0, typed: 0, compiler: 0, readable: 0, spoof: 0 } },
     ];
 
     pub fn new(opt: u8, debug: u8) -> Profile {
@@ -427,6 +432,25 @@ impl Library {
 // program's require resolves to them
 thread_local! {
     static MODULES: RefCell<Vec<(String, Vec<u8>)>> = const { RefCell::new(Vec::new()) };
+    static INPUTS: RefCell<Vec<f64>> = const { RefCell::new(Vec::new()) };
+}
+
+// Runs f with programs run once per input, each given to the main chunk as its ... (see run_env)
+pub fn with_inputs<T>(inputs: &[f64], f: impl FnOnce() -> T) -> T {
+    let old = INPUTS.with(|i| i.replace(inputs.to_vec()));
+    let result = f();
+    INPUTS.with(|i| *i.borrow_mut() = old);
+    result
+}
+
+pub fn has_inputs() -> bool {
+    INPUTS.with(|i| !i.borrow().is_empty())
+}
+
+// A program's public inputs: a "--!rosetta-input 1 7 1234" line near the top. A program with
+// them runs once per input, and in the private section with inputs only Rosetta's runner knows
+pub fn input_directive(text: &str) -> Vec<f64> {
+    text.lines().take(5).find_map(|l| l.strip_prefix("--!rosetta-input ")).map(|r| r.split_whitespace().filter_map(|w| w.parse().ok()).collect()).unwrap_or_default()
 }
 
 // Runs f with these modules behind require: the originals for what a program has to do, the
@@ -513,7 +537,39 @@ pub fn run_with(bytecode: &[u8], library: Option<&Library>) -> Observation {
 }
 
 // run_with, watched the way the profile's extras say: in the observed environment (env)
+// Runs a program once per input in INPUTS (see with_inputs), or once with no input when there are
+// none, and puts what each run did in one observation: a line in the log where each run starts and
+// how it ended, each run's state under its number
 pub fn run_env(bytecode: &[u8], library: Option<&Library>, watch: Extra) -> Observation {
+    let inputs = INPUTS.with(|i| i.borrow().clone());
+    if inputs.is_empty() || library.is_some() {
+        return run_env_once(bytecode, library, watch, None);
+    }
+    let mut all = Observation { log: Vec::new(), ending: Ending::Returned, state: Vec::new(), calls: Calls::default() };
+    for (i, &input) in inputs.iter().enumerate() {
+        let o = run_env_once(bytecode, library, watch, Some(input));
+        // (by its number: a private input's value stays private)
+        all.log.push(format!("rosetta: input {}", i + 1));
+        all.log.extend(o.log);
+        all.log.push(format!("rosetta: input {} ended {:?}", i + 1, o.ending));
+        all.state.extend(o.state.into_iter().map(|l| format!("input {}: {l}", i + 1)));
+        all.calls.count += o.calls.count;
+        all.calls.hash = all.calls.hash.wrapping_mul(0x100_0000_01b3) ^ o.calls.hash;
+        all.calls.first.extend(o.calls.first);
+        all.calls.first.truncate(CALLS_KEPT);
+        // a run cut off by the budget or the memory limit makes the whole thing one
+        let cut = matches!(&o.ending, Ending::TimedOut) || matches!(&o.ending, Ending::Errored(e) if e == OUT_OF_MEMORY);
+        if cut || matches!(all.ending, Ending::Returned) {
+            all.ending = o.ending;
+        }
+        if cut {
+            break;
+        }
+    }
+    all
+}
+
+fn run_env_once(bytecode: &[u8], library: Option<&Library>, watch: Extra, input: Option<f64>) -> Observation {
     let env = watch.env;
     let lua = Lua::new();
     let _ = lua.set_memory_limit(64 << 20);
@@ -589,6 +645,11 @@ pub fn run_env(bytecode: &[u8], library: Option<&Library>, watch: Extra) -> Obse
     static PRELUDE: std::sync::OnceLock<Vec<u8>> = std::sync::OnceLock::new();
     let prelude = PRELUDE.get_or_init(|| compile(crate::generator::PRELUDE, Profile::new(1, 1)).expect("prelude compiles"));
     lua.load(&prelude[..]).set_mode(ChunkMode::Binary).set_name("=prelude").exec().expect("prelude runs");
+    // the spoof tier runs as Roblox runs scripts: builtins take their fast paths, and imports
+    // resolve when the chunk loads. Last, since the tracer's getfenv turns it off
+    if watch.spoof > 0 {
+        lua.globals().set_safeenv(true);
+    }
 
 
     let mut returned = Vec::new();
@@ -627,7 +688,11 @@ pub fn run_env(bytecode: &[u8], library: Option<&Library>, watch: Extra) -> Obse
                 lua.globals().set("require", module_require(&lua, modules)?)?;
             }
             let main = observe(lua.load(bytecode).set_mode(ChunkMode::Binary).set_name("=prog").into_function()?)?;
-            returned = finish(run.call::<MultiValue>(main)?)?;
+            // the chunk's ... is the input, when there's one
+            returned = finish(match input {
+                Some(x) => run.call::<MultiValue>((main, x))?,
+                None => run.call::<MultiValue>(main)?,
+            })?;
             Ok(())
         })(),
         Some(library) => (|| {

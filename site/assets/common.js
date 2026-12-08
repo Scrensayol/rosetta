@@ -222,7 +222,7 @@ const suiteNumber = name => Number((name || "").match(/(\d+)$/)?.[1] || 0);
 // the tiers, grouped by what they ask of a decompiler
 const TIER_GROUPS = [
 	["core", ["quick", "full"]],
-	["robustness", ["hard-quick", "hard-full", "obfuscated", "nightmare", "malformed"]],
+	["robustness", ["spoof", "hard-quick", "hard-full", "obfuscated", "nightmare", "malformed"]],
 	["behavior", ["observed", "typed", "matrix", "readable"]],
 ];
 const TIER_ORDER = TIER_GROUPS.flatMap(([, tiers]) => tiers);
@@ -237,6 +237,7 @@ const TIER_NOTES = {
 	malformed: "the malformed tier breaks the bytecode on purpose: nothing right can come back, so a pass is ending on its own (refusing or not) and a failure is a crash or a hang. web apis can only fail by hanging. scored apart.",
 	typed: "the typed tier compiles the cases and libraries that have types with type information for every function: a pass also has to bring back every parameter and upvalue type. scored apart.",
 	matrix: "the matrix tier compiles each program with an older luau release (bytecode v3 to v6), and what comes back is recompiled with today's compiler. scored apart.",
+	spoof: "the spoof tier makes the bytecode's hints lie: a fast call names a builtin the call after it doesn't load, its arguments aren't the call's, its skip lands past a later call, imports and loops say one thing and do another. it runs in a safe environment, as roblox runs scripts, and what the spoofed bytecode does is what the decompile has to do. scored apart.",
 	readable: "the readable tier also asks a pass to read like the original: at most 1.5x the tokens, no extra endless loops, no deeper nesting than 2 levels past the original, a similar shape, and (with debug names) 90% of the names back. scored apart.",
 };
 // the tier chips, grouped, and on a phone the same choice as one dropdown

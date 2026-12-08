@@ -88,6 +88,11 @@ run in the same one.
   upvalues from inside loops.
 - **mutants**: the cases mutated over and over, keeping only the ones whose bytecode shows
   something new.
+- **private**: programs nobody outside sees (see [Hidden tests](#hidden-tests)), scored on their
+  own.
+
+A case with a `--!rosetta-input 1 7 1234` line near the top takes input: it runs once per number,
+each given to the main chunk as its `...`, and every run has to match.
 
 ## Running it
 
@@ -102,16 +107,20 @@ cargo build --release
 
 | tier | programs | round trips |
 | --- | --- | --- |
-| quick | the 62 cases, 6 limits programs, 16 libraries, the 27 gauntlet programs, and the 100 generated programs and mutants with the most bytecode features | 1,266 |
-| full | the cases, limits programs, libraries, gauntlet, 1000 generated programs and 1000 mutants | 12,666 |
-| hard-quick / hard-full | the same programs with their bytecode rewritten first | 1,266 / 12,666 |
-| obfuscated | quick's programs but the limits ones, obfuscated as source first | 1,230 |
-| observed | quick's programs in an environment that logs every global they touch | 1,266 |
-| nightmare | quick's programs but the limits ones, obfuscated as source and then rewritten at x6 or x7 | 1,230 |
-| malformed | quick's programs but the limits ones, with their bytecode broken on purpose | 1,230 |
-| typed | the cases and libraries that have types, compiled with type information | 204 |
-| matrix | quick's programs compiled by five older Luau releases (bytecode v3 to v6) | 1,260 |
-| readable | quick's programs, where a pass also has to read like the original | 1,266 |
+| quick | the 67 cases, 6 limits programs, 16 libraries, the 27 gauntlet programs, and the 100 generated programs and mutants with the most bytecode features | 1,296 |
+| full | the cases, limits programs, libraries, gauntlet, 1000 generated programs and 1000 mutants | 12,696 |
+| spoof | quick's programs with their bytecode's hints made to lie, run in a safe environment | 1,296 |
+| hard-quick / hard-full | the same programs with their bytecode rewritten first | 1,296 / 12,696 |
+| obfuscated | quick's programs but the limits ones, obfuscated as source first | 1,260 |
+| observed | quick's programs in an environment that logs every global they touch | 1,296 |
+| nightmare | quick's programs but the limits ones, obfuscated as source and then rewritten at x6 or x7 | 1,260 |
+| malformed | quick's programs but the limits ones, with their bytecode broken on purpose | 1,260 |
+| typed | the cases and libraries that have types, compiled with type information | 210 |
+| matrix | quick's programs compiled by five older Luau releases (bytecode v3 to v6) | 1,290 |
+| readable | quick's programs, where a pass also has to read like the original | 1,296 |
+
+With a private seed (see [Hidden tests](#hidden-tests)), every tier also runs a private section
+on top of these.
 
 Every tier has the gauntlet too: generated programs from far past the bench's own seeds that a
 strong decompiler got wrong when they were searched for (`GAUNTLET` in
@@ -125,11 +134,11 @@ recompiled ones for what it did.
 also writes `<name>-<tier>.gallery.json`, with the source, output and where they differ for every
 failure, which the website shows in a failed test's "see why" panel.
 
-Other commands: `check` (cases only), `fuzz`, `mutate`, `gen`, `compile`, `transform-check`,
+Other commands: `check` (cases only), `fuzz`, `mutate`, `gen`, `compile`, `transform-check`, `spoof-check`,
 `library-check`, `gallery`, plus `--reduce` to shrink a failing program and
 `--baseline` for CI. `rosetta help` lists them all.
 
-The suite is pinned as `rosetta-6` (Luau 0.747): which programs run and how is hashed, so two
+The suite is pinned as `rosetta-7` (Luau 0.747): which programs run and how is hashed, so two
 results with the same hash ran the same programs.
 
 ### The hard tiers
@@ -155,6 +164,45 @@ Each hard profile runs at one level: `O0g1+x7`, `O1g0+x2`, `O2g1+x4`, `O0g0+x1`,
 the way some dumps are. None of this changes what a program does, which the round trip checks: a decompiler
 that trusts debug info has to check it against the code first, and one that recognizes the
 compiler's shapes instead of following the control flow has nothing to recognize from x5 up.
+
+### The spoof tier
+
+Luau's bytecode says some things twice. A fast call names its builtin and is followed by the
+plain call it falls back to. `GETIMPORT` carries its path both in a constant and in its AUX word.
+A `pairs` or `ipairs` loop says which it is in its `FORGPREP` and again in its `FORGLOOP`. The
+compiler always says the same thing both times, so a decompiler can read either. The spoof tier
+([src/spoof.rs](src/spoof.rs)) makes them disagree, so only the one the VM goes by decides what
+happens.
+
+Unlike the hard tiers, a spoof changes what a program does on purpose. Programs run in a safe
+environment, as Roblox runs scripts: builtins take their fast paths, and imports resolve when the
+chunk loads. What the spoofed bytecode does there is what the decompile has to do. Every rewrite
+is valid bytecode that Luau's VM runs as it is, and `spoof-check` checks that each one is
+deterministic and runs.
+
+| level | what lies |
+| --- | --- |
+| s1 | the builtin isn't the call: at a fast call, the function the fallback `CALL` loads is swapped for another (`math.floor` for `math.ceil`, `bit32.band` for `bit32.bor`, `type` for `typeof`). The fast path runs the builtin the `FASTCALL` names, and the `CALL` only runs when that builtin turns its arguments down |
+| s2 | + the arguments aren't the call's: `FASTCALL2` and `FASTCALL3` read their arguments from registers of their own, so those are swapped |
+| s3 | + the skip lies: a fast call's skip lands on a later `CALL` instead of its own, so when the builtin takes the fast path everything up to that call is skipped, and the builtin's results land where that call's would have |
+| s4 | + every hint lies: `GETIMPORT`'s AUX path and its constant name different functions; `FORGPREP_NEXT` and `FORGPREP_INEXT` trade places and the loop's ipairs bit flips (the bit decides how the VM walks the table, the opcode doesn't); captures by reference become captures by value; `NEWCLOSURE` and `DUPCLOSURE` trade places (`DUPCLOSURE` hands back the same closure while its upvalues are the same); `NEWTABLE`'s size hints change, which decides what `#` says of a table with holes and the order `pairs` walks it in |
+
+The profiles are `O0g1+s4`, `O1g1+s1`, `O2g1+s2`, `O0g2+s4`, `O1g2+s3` and `O2g2+s4`. `-O0` has no
+fast calls, so it gets the top level for the other lies. About 45% of spoofs change what a
+program prints.
+
+### Hidden tests
+
+Every program a public suite runs can be looked at, and a decompiler can be tuned to them. So a
+run with a secret seed adds a private section: generated programs and mutants from that seed,
+and the cases that take input, run on inputs from it. The secret lives in
+`~/.config/rosetta/private-seed` (or the file `ROSETTA_PRIVATE_SEED` names), a hex number that
+never goes in the repo. Without it there's no private section.
+
+The private score is reported on its own (`private` in the result, with a `key` that names
+which secret it's from without giving it away). None of it goes into the public score, the
+suite's hash or the gallery, so anyone can still rerun the public numbers. A decompiler that
+does well in public and badly in private has been fitted to the public programs.
 
 ### The obfuscated tier
 

@@ -175,6 +175,19 @@ enum Command {
         #[arg(long)]
         level: Option<u8>,
     },
+    /// Check the spoof tier without a decompiler: spoofing is deterministic, its bytecode reads and
+    /// runs, and how often the lies change what a program does
+    SpoofCheck {
+        /// Failures to print
+        #[arg(long, default_value = "20")]
+        show: usize,
+        /// Only programs with this name
+        #[arg(long)]
+        only: Option<String>,
+        /// Only this level
+        #[arg(long)]
+        level: Option<u8>,
+    },
     /// Run a bytecode file with Rosetta's Luau and print what it prints
     #[command(hide = true)]
     Run { bytecode: PathBuf },
@@ -311,7 +324,9 @@ fn main() -> ExitCode {
             ExitCode::SUCCESS
         }
         Command::Run { bytecode } => {
-            let observed = luau::run(&fs::read(&bytecode).expect("read bytecode"));
+            // ROSETTA_SAFEENV runs it the way the spoof tier does
+            let watch = Extra { spoof: std::env::var_os("ROSETTA_SAFEENV").is_some() as u8, ..Extra::default() };
+            let observed = luau::run_env(&fs::read(&bytecode).expect("read bytecode"), None, watch);
             for line in &observed.log {
                 println!("{line}");
             }
@@ -384,6 +399,7 @@ fn main() -> ExitCode {
             if ok { ExitCode::SUCCESS } else { ExitCode::FAILURE }
         }
         Command::TransformCheck { tier, show, only } => bench::transform_check(tier, show, only.as_deref()),
+        Command::SpoofCheck { show, only, level } => bench::spoof_check(show, only.as_deref(), level),
         Command::ObfuscateCheck { show, only, level } => bench::obfuscate_check(show, only.as_deref(), level),
         Command::Obfuscate { input, level, grammar } => {
             let source = match input.strip_prefix("seed").and_then(|n| n.parse().ok()) {
@@ -410,7 +426,7 @@ fn main() -> ExitCode {
                 Some(seed) => generator::generate(seed, grammar).render(),
                 None => fs::read_to_string(&input).expect("read input"),
             };
-            match luau::compile(&source, profile).and_then(|b| if profile.extra.transform > 0 { transform::apply(&b, profile.extra.transform) } else { Ok(b) }) {
+            match luau::compile(&source, profile).and_then(|b| if profile.extra.transform > 0 { transform::apply(&b, profile.extra.transform) } else { Ok(b) }).and_then(|b| if profile.extra.spoof > 0 { transform::spoof::apply(&b, profile.extra.spoof) } else { Ok(b) }) {
                 Ok(bytecode) => {
                     fs::write(&output, bytecode).expect("write output");
                     ExitCode::SUCCESS
@@ -729,7 +745,7 @@ fn run(common: &Common, cases: Vec<Case>, reduce: bool, generator_version: &str)
     let decompiler_count = decompilers.len();
     let jobs = cases
         .iter()
-        .flat_map(|case| profiles.iter().flat_map(move |p| (0..decompiler_count).map(move |d| (case, Profile { extra: Extra { transform: p.extra.transform, obfuscate: p.extra.obfuscate, env: p.extra.env, broken: p.extra.broken, typed: p.extra.typed, compiler: p.extra.compiler, readable: p.extra.readable, type_info: p.extra.type_info.max(case.extra.type_info), ..case.extra }, ..*p }, d))))
+        .flat_map(|case| profiles.iter().flat_map(move |p| (0..decompiler_count).map(move |d| (case, Profile { extra: Extra { transform: p.extra.transform, obfuscate: p.extra.obfuscate, env: p.extra.env, broken: p.extra.broken, typed: p.extra.typed, compiler: p.extra.compiler, readable: p.extra.readable, spoof: p.extra.spoof, type_info: p.extra.type_info.max(case.extra.type_info), ..case.extra }, ..*p }, d))))
         .collect::<Vec<_>>();
     let started = std::time::Instant::now();
     let results = jobs

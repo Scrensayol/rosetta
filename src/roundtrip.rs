@@ -61,6 +61,14 @@ pub fn check(source: &str, library: Option<&Library>, profile: Profile, decompil
 // One that's right but different only shows in `stable`. A second decompile that fails or refuses
 // isn't held against it (a web API's hiccup looks the same)
 pub fn check_with(source: &str, library: Option<&Library>, profile: Profile, decompiler: &dyn Decompiler, twice: bool) -> Verdict {
+    // a program that takes input runs with its public inputs, unless the caller gave others (the
+    // private section's)
+    if !luau::has_inputs() {
+        let inputs = luau::input_directive(source);
+        if !inputs.is_empty() {
+            return luau::with_inputs(&inputs, || check_with(source, library, profile, decompiler, twice));
+        }
+    }
     // a module graph: the main program goes the usual way, and each module is compiled,
     // rewritten, decompiled and recompiled on its own first. The originals sit behind require
     // for what the program has to do, the recompiled ones for what it did
@@ -85,13 +93,18 @@ pub fn check_with(source: &str, library: Option<&Library>, profile: Profile, dec
         };
         // (a module's transform is checked with the program's: see check_main)
         let given = match profile.extra.transform {
+            0 if profile.extra.spoof > 0 => match transform::spoof::apply(&bytecode, profile.extra.spoof) {
+                Ok(t) => t,
+                Err(e) => return Verdict::new(Kind::Unusable, format!("the spoof can't read module {name}: {e}")),
+            },
             0 => bytecode.clone(),
             level => match transform::apply(&bytecode, level) {
                 Ok(t) => t,
                 Err(e) => return Verdict::new(Kind::Unusable, format!("the transform can't read module {name}: {e}")),
             },
         };
-        originals.push((name.clone(), bytecode));
+        // a spoofed module does what its spoofed bytecode does
+        originals.push((name.clone(), if profile.extra.spoof > 0 { given.clone() } else { bytecode }));
         rewritten.push((name.clone(), given.clone()));
         let output = match decompiler.decompile(&given).0 {
             Ok(o) => o,
@@ -179,6 +192,24 @@ fn check_main(
                 t
             }
             Err(e) => return Verdict::new(Kind::Unusable, format!("the transform can't read the bytecode: {e}")),
+        },
+    };
+    // the spoof tier: the hints lie on purpose, so what the program does is what the spoofed
+    // bytecode does, in the safe environment the VM goes by them in
+    let (bytecode, want) = match profile.extra.spoof {
+        0 => (bytecode, want),
+        level => match transform::spoof::apply(&bytecode, level) {
+            Ok(s) => {
+                let seen = want_run(&s);
+                if seen.ending == Ending::TimedOut {
+                    return Verdict::new(Kind::Unusable, "the spoofed program exhausts the step budget");
+                }
+                if seen.ending == Ending::Errored(luau::OUT_OF_MEMORY.into()) {
+                    return Verdict::new(Kind::Unusable, "the spoofed program exhausts the memory limit");
+                }
+                (s, seen)
+            }
+            Err(e) => return Verdict::new(Kind::Unusable, format!("the spoof can't read the bytecode: {e}")),
         },
     };
 

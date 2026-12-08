@@ -254,16 +254,19 @@ function sidePanel(data, check, bytes, source) {
 	const matrix = data.profiles.some(p => /\+k\d/.test(p));
 	const obfuscated = !broken && data.profiles.some(p => /\+o\d/.test(p)) && !data.profiles.some(p => /\+x\d/.test(p));
 	const transformed = data.profiles.some(p => /\+x\d/.test(p));
+	const spoofed = data.profiles.some(p => /\+s\d/.test(p));
 	// the luau releases the matrix tier compiles with, and the bytecode version each writes
 	const RELEASE = { 545: "bytecode v3", 609: "bytecode v4", 624: "bytecode v5", 663: "bytecode v6", 701: "bytecode v6" };
 	const LEVEL = broken
 		? { 1: "cut short", 2: "bits flipped", 3: "bad opcodes", 4: "operands out of range", 5: "jumps out of range", 6: "tables pointing nowhere" }
 		: obfuscated
 			? { 1: "weak: flattened, constant array", 2: "medium: vm, encrypted strings", 3: "strong: all of it", 4: "hercules" }
+			: spoofed
+			? { 1: "the builtin isn't the call", 2: "+ the arguments aren't the call's", 3: "+ the skip lies", 4: "+ every hint lies" }
 			: { 1: "registers, no-ops, junk", 2: "+ blocks, swaps", 3: "+ fake branches", 4: "+ lying debug info", 5: "+ copied blocks, shared exits", 6: "+ loops with two ways in", 7: "+ values on one path only" };
 	// what each profile's round trips are grouped by: a level, a luau release, or (in a tier with
 	// neither) the profile itself
-	const kind = broken ? "b" : matrix ? "k" : obfuscated ? "o" : transformed ? "x" : null;
+	const kind = broken ? "b" : matrix ? "k" : obfuscated ? "o" : transformed ? "x" : spoofed ? "s" : null;
 	const levelOf = data.profiles.map(p => kind ? (new RegExp(`\\+${kind}(\\d+)`).exec(p)?.[1] || "") : p);
 	let levelCard = "";
 	if (levelOf.some(l => l)) {
@@ -277,12 +280,13 @@ function sidePanel(data, check, bytes, source) {
 		});
 		const order = kind ? Object.keys(by).sort((a, b) => Number(a) - Number(b)) : data.profiles.filter(p => by[p]);
 		const label = l => kind === "k" ? `luau 0.${l} · ${RELEASE[l] || ""}` : kind ? `${kind}${l} · ${LEVEL[l] || ""}` : l;
-		const title = { b: "way it was broken", k: "luau release", o: "obfuscation level", x: "transform level" }[kind] || "profile";
+		const title = { b: "way it was broken", k: "luau release", o: "obfuscation level", x: "transform level", s: "spoof level" }[kind] || "profile";
 		const note = {
 			b: "the bytecode was broken on purpose in these ways: passing means the decompiler ended on its own, refusing or not, without crashing or hanging. see the readme's malformed tier.",
 			k: "each program was compiled by an older luau release, and what came back recompiled with today's: see the readme's compiler matrix.",
 			o: "each program was obfuscated as source at these levels before compiling: see the readme's obfuscated tier.",
 			x: "the bytecode each decompiler got was rewritten to do exactly the same thing at these levels: see the readme's hard tier.",
+			s: "the bytecode's hints were made to lie at these levels, and what the spoofed bytecode does in a safe environment is what counts: see the readme's spoof tier.",
 		}[kind] || '<span class="keep">O</span> is the optimization level and <span class="keep">g</span> the debug level each program was compiled at; anything after a + is what the tier adds.';
 		levelCard = `<div class="card"><h4>by ${title}</h4><div class="bars">${order.map(l => `
 			<div><div class="bar-label"><span class="${kind ? "" : "keep mono"}">${esc(label(l))}</span><span>${by[l].passed} / ${by[l].total}</span></div>
@@ -297,6 +301,7 @@ function sidePanel(data, check, bytes, source) {
 			<div class="verify ${check.state}">${glyph}<div><h3>${title}</h3><p>${text}</p>${problems}${unknown}</div></div>
 			${ring(p / 100, fmtPct(p))}
 			<div class="score"><b>${data.score.passed.toLocaleString()}</b> / ${data.score.total.toLocaleString()}</div>
+			${data.private ? `<p class="note" title="programs from a secret seed, and the cases that take input run on secret inputs: not in the score above, the fingerprint or the gallery">private: ${data.private.score.passed.toLocaleString()} / ${data.private.score.total.toLocaleString()} (${fmtPct(pct(data.private.score))}) · key <span class="mono">${esc(data.private.key)}</span></p>` : ""}
 			${verdictLine}${callsLine}${againLine}
 			<div class="meta">
 				<div>${icon("chip")}decompiler<span><a class="dc-open" href="${esc(dcHref)}" title="who makes it, where to get it, and its history">${esc(data.decompiler.name)}${data.decompiler.version ? ` <span class="keep" style="color:var(--text-muted);font-weight:400">${esc(data.decompiler.version)}</span>` : ""}${icon("info")}</a></span></div>

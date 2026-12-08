@@ -26,7 +26,7 @@ use crate::{
 };
 
 // Bump when anything below changes which programs run or how they're graded
-pub const SUITE: &str = "rosetta-6";
+pub const SUITE: &str = "rosetta-7";
 pub const LUAU: &str = "0.747";
 const MUTATION_SEED: u64 = 1;
 const FUZZ_START: u64 = 1000;
@@ -65,11 +65,16 @@ pub enum Tier {
     Matrix,
     /// Quick's programs, where a pass also has to read like the original: see quality::readable
     Readable,
+    /// Quick's programs with their bytecode's hints made to lie (see spoof.rs): fast calls whose
+    /// builtin isn't the call after them, imports whose two names differ, loops that say pairs and
+    /// walk like ipairs. Run in a safe environment, as Roblox runs scripts, and what the spoofed
+    /// bytecode does is what the decompile has to do
+    Spoof,
 }
 
 impl Tier {
     fn from_name(name: &str) -> Option<Tier> {
-        [Tier::Quick, Tier::Full, Tier::HardQuick, Tier::HardFull, Tier::Obfuscated, Tier::Observed, Tier::Nightmare, Tier::Malformed, Tier::Typed, Tier::Matrix, Tier::Readable].into_iter().find(|t| t.name() == name)
+        [Tier::Quick, Tier::Full, Tier::HardQuick, Tier::HardFull, Tier::Obfuscated, Tier::Observed, Tier::Nightmare, Tier::Malformed, Tier::Typed, Tier::Matrix, Tier::Readable, Tier::Spoof].into_iter().find(|t| t.name() == name)
     }
 
     fn name(self) -> &'static str {
@@ -85,19 +90,20 @@ impl Tier {
             Tier::Typed => "typed",
             Tier::Matrix => "matrix",
             Tier::Readable => "readable",
+            Tier::Spoof => "spoof",
         }
     }
 
     // whether every pass is decompiled a second time (see roundtrip::check_with): the tiers of
     // about 900 round trips, not the ones of 12,000
     fn twice(self) -> bool {
-        matches!(self, Tier::Quick | Tier::HardQuick | Tier::Obfuscated | Tier::Observed | Tier::Nightmare | Tier::Typed | Tier::Matrix | Tier::Readable)
+        matches!(self, Tier::Quick | Tier::HardQuick | Tier::Obfuscated | Tier::Observed | Tier::Nightmare | Tier::Typed | Tier::Matrix | Tier::Readable | Tier::Spoof)
     }
 
     // how many generated programs and mutants the tier keeps
     fn size(self) -> usize {
         match self {
-            Tier::Quick | Tier::HardQuick | Tier::Obfuscated | Tier::Observed | Tier::Nightmare | Tier::Malformed | Tier::Typed | Tier::Matrix | Tier::Readable => 50,
+            Tier::Quick | Tier::HardQuick | Tier::Obfuscated | Tier::Observed | Tier::Nightmare | Tier::Malformed | Tier::Typed | Tier::Matrix | Tier::Readable | Tier::Spoof => 50,
             Tier::Full | Tier::HardFull => 1000,
         }
     }
@@ -138,6 +144,9 @@ pub fn profiles(tier: Tier) -> Vec<Profile> {
             .map(|(opt, debug, k)| Profile { opt, debug, extra: Extra { compiler: k, ..Extra::default() } })
             .collect(),
         Tier::Readable => Profile::ALL.iter().map(|p| Profile { extra: Extra { readable: 1, ..p.extra }, ..*p }).collect(),
+        // -O0 has no fast calls, so it gets the top level, whose other lies it has; each fast call
+        // level twice over -O1 and -O2
+        Tier::Spoof => Profile::ALL.iter().zip([4, 1, 2, 4, 3, 4]).map(|(p, s)| Profile { extra: Extra { spoof: s, ..p.extra }, ..*p }).collect(),
         Tier::Typed => Profile::ALL.iter().map(|p| Profile { extra: Extra { type_info: 1, typed: 1, ..p.extra }, ..*p }).collect(),
         Tier::Malformed => Profile::ALL.iter().zip(1..).map(|(p, b)| Profile { extra: Extra { broken: b, ..p.extra }, ..*p }).collect(),
     }
@@ -244,6 +253,17 @@ struct BenchResult {
     // measures it over the passes they share instead)
     #[serde(skip_serializing_if = "Option::is_none")]
     quality: Option<Summary>,
+    // the private section's score, apart from the public one: programs from a secret seed, and
+    // the cases that take input run on secret inputs (see private_section). key names the secret
+    #[serde(skip_serializing_if = "Option::is_none")]
+    private: Option<PrivateOut>,
+}
+
+#[derive(Serialize)]
+struct PrivateOut {
+    score: Score,
+    key: String,
+    programs: usize,
 }
 
 // what bench --gallery and `rosetta gallery` write beside a result: see gallery.rs
@@ -517,6 +537,67 @@ fn sections(tier: Tier) -> Vec<Section> {
     sections
 }
 
+// The private section: programs nobody outside sees, so a decompiler can't be tuned to them.
+// Seeded from a secret in ~/.config/rosetta/private-seed (or the file ROSETTA_PRIVATE_SEED names),
+// which never goes in the repo. Without it there's no private section. Its score is reported on
+// its own, beside the public one, and none of it goes into the fingerprint, the public score or
+// the gallery
+fn private_seed() -> Option<u64> {
+    let path = std::env::var_os("ROSETTA_PRIVATE_SEED").map(PathBuf::from).unwrap_or_else(|| PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join(".config/rosetta/private-seed"));
+    let text = fs::read_to_string(path).ok()?;
+    let text = text.trim();
+    u64::from_str_radix(text.trim_start_matches("0x"), 16).ok().or_else(|| text.parse().ok())
+}
+
+// which secret a private score is from, without giving it away
+fn private_key(secret: u64) -> String {
+    let mut h: u64 = 0xcbf2_9ce4_8422_2325;
+    for b in b"rosetta private key\0".iter().chain(&secret.to_le_bytes()) {
+        h = (h ^ *b as u64).wrapping_mul(0x100_0000_01b3);
+    }
+    format!("{:012x}", h >> 16)
+}
+
+fn private_section(tier: Tier, public: &[Section]) -> Option<Section> {
+    let secret = private_seed()?;
+    let mut rng = crate::rng::Rng::new(secret);
+    let has = |id: &str| public.iter().any(|s| s.id == id);
+    let n = (tier.size() / 5).max(10);
+    let mut programs = Vec::new();
+    if has("generated") {
+        let seeds = (0..n * 4).map(|_| (1u64 << 33) + rng.below(1 << 31) as u64).collect::<Vec<_>>();
+        let generated = seeds
+            .into_par_iter()
+            .map(|seed| {
+                let (grammar, _) = generator::bench_program(seed);
+                Program { name: String::new(), about: None, source: generator::generate(seed, grammar).render(), extra: Extra::default(), library: None }
+            })
+            .collect::<Vec<_>>();
+        programs.extend(hardest(generated, n).into_iter().enumerate().map(|(i, p)| Program { name: format!("private-g{}", i + 1), ..p }));
+    }
+    let cases = public.iter().find(|s| s.id == "cases").map(|s| &s.programs[..]).unwrap_or_default();
+    if has("mutants") {
+        let pool = cases.iter().map(|c| (c.name.clone(), c.source.clone())).collect::<Vec<_>>();
+        let (mutants, _) = mutate::evolve(pool, rng.next(), n * 4, false);
+        let mutants = mutants.into_iter().map(|m| Program { name: String::new(), about: None, extra: m.extra, source: m.file_text(), library: None }).collect::<Vec<_>>();
+        programs.extend(hardest(mutants, n).into_iter().enumerate().map(|(i, p)| Program { name: format!("private-m{}", i + 1), ..p }));
+    }
+    // the cases that take input, with inputs of their own: their directive line swapped for one
+    // with private numbers (a comment, so the bytecode is the same)
+    for case in cases.iter().filter(|c| !crate::luau::input_directive(&c.source).is_empty()) {
+        let inputs = (0..3).map(|_| (1 + rng.below(999_999)).to_string()).collect::<Vec<_>>().join(" ");
+        let source = case
+            .source
+            .lines()
+            .map(|l| if l.starts_with("--!rosetta-input ") { format!("--!rosetta-input {inputs}") } else { l.to_string() })
+            .collect::<Vec<_>>()
+            .join("\n")
+            + "\n";
+        programs.push(Program { name: format!("private-{}", case.name), about: None, source, extra: case.extra, library: None });
+    }
+    Some(Section { id: "private", title: "private", about: format!("{} programs from a secret seed (key {})", programs.len(), private_key(secret)), programs })
+}
+
 // the n programs with the most bytecode features, kept in their original order
 fn hardest(programs: Vec<Program>, n: usize) -> Vec<Program> {
     if programs.len() <= n {
@@ -563,6 +644,9 @@ fn fingerprint(tier: Tier, sections: &[Section]) -> String {
     if tier == Tier::Observed {
         feed(crate::luau::OBSERVED_VERSION);
     }
+    if tier == Tier::Spoof {
+        feed(crate::transform::spoof::VERSION);
+    }
     if tier.twice() {
         feed("every pass decompiled twice");
     }
@@ -581,6 +665,96 @@ fn fingerprint(tier: Tier, sections: &[Section]) -> String {
         }
     }
     format!("{h:016x}")
+}
+
+// Checks the spoof tier without a decompiler: that spoofing is deterministic, that what it gives
+// back still reads as bytecode, that it runs, and how often the lies change what a program does
+pub fn spoof_check(show: usize, only: Option<&str>, level: Option<u8>) -> ExitCode {
+    use crate::transform::spoof;
+    let started = Instant::now();
+    let sections = sections(Tier::Spoof);
+    let programs = sections.iter().flat_map(|s| &s.programs).filter(|p| only.is_none_or(|o| p.name == o)).collect::<Vec<_>>();
+    let levels = level.map_or((1..=spoof::LEVELS).collect::<Vec<_>>(), |l| vec![l]);
+    let mut jobs = Vec::new();
+    for &p in &programs {
+        for base in Profile::ALL {
+            for &l in &levels {
+                jobs.push((p, base, l));
+            }
+        }
+    }
+    #[derive(Default)]
+    struct Tally {
+        runs: usize,
+        unusable: usize,
+        broken: Vec<String>,
+        changed: usize,
+        counts: spoof::Counts,
+    }
+    let tallies = jobs
+        .par_iter()
+        .map(|&(program, base, level)| {
+            let mut t = Tally::default();
+            let watch = Extra { spoof: level, ..Extra::default() };
+            let profile = Profile { extra: program.extra, ..base };
+            let Ok(bytecode) = crate::luau::compile(&program.source, profile) else {
+                t.unusable += 1;
+                return t;
+            };
+            let name = format!("{} {profile}+s{level}", program.name);
+            if std::env::var_os("ROSETTA_TRACE_SPOOF").is_some() {
+                eprintln!("run {name}");
+            }
+            match (spoof::apply_counted(&bytecode, level), spoof::apply(&bytecode, level)) {
+                (Ok((a, c)), Ok(b)) => {
+                    if a != b {
+                        t.broken.push(format!("{name}: not the same bytes twice"));
+                    }
+                    if let Err(e) = crate::transform::verify(&a) {
+                        t.broken.push(format!("{name}: {e}"));
+                    }
+                    t.counts = c;
+                    t.runs += 1;
+                    let want = crate::luau::run_env(&bytecode, program.library.as_ref(), watch);
+                    let seen = crate::luau::run_env(&a, program.library.as_ref(), watch);
+                    if seen.ending == crate::luau::Ending::TimedOut || want.ending == crate::luau::Ending::TimedOut {
+                        t.unusable += 1;
+                    } else if seen != want {
+                        t.changed += 1;
+                    }
+                    // the same run twice: the reference has to be one thing
+                    let again = crate::luau::run_env(&a, program.library.as_ref(), watch);
+                    // (a run that hits the wall-clock limit under load isn't the spoof's doing)
+                    if again != seen && again.ending != crate::luau::Ending::TimedOut && seen.ending != crate::luau::Ending::TimedOut {
+                        t.broken.push(format!("{name}: runs differently twice"));
+                    }
+                }
+                (Err(e), _) | (_, Err(e)) => t.broken.push(format!("{name}: {e}")),
+            }
+            t
+        })
+        .reduce(Tally::default, |mut a, b| {
+            a.runs += b.runs;
+            a.unusable += b.unusable;
+            a.broken.extend(b.broken);
+            a.changed += b.changed;
+            a.counts.add(&b.counts);
+            a
+        });
+    println!(
+        "{} programs, {} spoofs in {:.1}s: {} broken, {} that do something else spoofed ({} unusable)\n{}",
+        programs.len(),
+        tallies.runs,
+        started.elapsed().as_secs_f64(),
+        tallies.broken.len(),
+        tallies.changed,
+        tallies.unusable,
+        tallies.counts
+    );
+    for b in tallies.broken.iter().take(show) {
+        println!("  {b}");
+    }
+    if tallies.broken.is_empty() { ExitCode::SUCCESS } else { ExitCode::FAILURE }
 }
 
 // Checks the transform tier against a tier's programs without any decompiler: that reading and
@@ -780,8 +954,13 @@ pub fn run(specs: &[String], tier: Tier, versions: &[String], options: &[String]
     }
 
     let started = Instant::now();
-    let sections = sections(tier);
+    let mut sections = sections(tier);
     let hash = fingerprint(tier, &sections);
+    // (after the fingerprint: the private section is nobody else's to match)
+    let private_key = private_seed().map(private_key);
+    if let Some(private) = private_section(tier, &sections) {
+        sections.push(private);
+    }
     let tier_profiles = profiles(tier);
     let per_program = tier_profiles.len();
     let twice = tier.twice();
@@ -806,7 +985,7 @@ pub fn run(specs: &[String], tier: Tier, versions: &[String], options: &[String]
                 let program = &sections[s].programs[p];
                 // (a program's own compiler options, and the tier's transform level)
                 let base = tier_profiles[q];
-                let profile = Profile { extra: Extra { transform: base.extra.transform, obfuscate: base.extra.obfuscate, env: base.extra.env, broken: base.extra.broken, typed: base.extra.typed, compiler: base.extra.compiler, readable: base.extra.readable, type_info: base.extra.type_info.max(program.extra.type_info), ..program.extra }, ..base };
+                let profile = Profile { extra: Extra { transform: base.extra.transform, obfuscate: base.extra.obfuscate, env: base.extra.env, broken: base.extra.broken, typed: base.extra.typed, compiler: base.extra.compiler, readable: base.extra.readable, spoof: base.extra.spoof, type_info: base.extra.type_info.max(program.extra.type_info), ..program.extra }, ..base };
                 let mut verdict = roundtrip::check_with(&program.source, program.library.as_ref(), profile, decompiler, twice);
                 let (kind, detail, quality, calls, stable) = (verdict.kind, std::mem::take(&mut verdict.detail), verdict.quality.take(), verdict.calls.take(), verdict.stable.take());
                 // without --reduce the verdict in hand is the entry; with it, only the failures that
@@ -829,7 +1008,10 @@ pub fn run(specs: &[String], tier: Tier, versions: &[String], options: &[String]
         let mut same_output = Score::default();
         let mut passes = Vec::new();
         let mut out_sections = Vec::new();
+        let mut private = None;
         for section in &sections {
+            // the private section counts only toward its own score
+            let public = section.id != "private";
             let mut score = Score::default();
             let tests = section
                 .programs
@@ -843,7 +1025,7 @@ pub fn run(specs: &[String], tier: Tier, versions: &[String], options: &[String]
                     let mut stable_details = BTreeMap::new();
                     for base in &tier_profiles {
                         let (kind, detail, quality, _, same, again) = next.next().unwrap();
-                        if twice {
+                        if twice && public {
                             match again {
                                 Some(Ok(())) => {
                                     stable.push('s');
@@ -858,7 +1040,7 @@ pub fn run(specs: &[String], tier: Tier, versions: &[String], options: &[String]
                                 None => stable.push('-'),
                             }
                         }
-                        match same {
+                        match same.as_ref().filter(|_| public) {
                             Some(Ok(())) => {
                                 calls.push('s');
                                 same_calls.passed += 1;
@@ -872,7 +1054,9 @@ pub fn run(specs: &[String], tier: Tier, versions: &[String], options: &[String]
                             None => calls.push('-'),
                         }
                         results.push(letter(*kind));
-                        *totals.entry(*kind).or_default() += 1;
+                        if public {
+                            *totals.entry(*kind).or_default() += 1;
+                        }
                         if *kind != Kind::Unusable {
                             score.total += 1;
                         }
@@ -881,11 +1065,17 @@ pub fn run(specs: &[String], tier: Tier, versions: &[String], options: &[String]
                         } else {
                             details.insert(base.to_string(), first_line(detail));
                         }
-                        passes.extend(quality.as_ref());
+                        if public {
+                            passes.extend(quality.as_ref());
+                        }
                     }
                     TestOut { name: program.name.clone(), about: program.about.clone(), results, details, calls, call_details, stable, stable_details }
                 })
                 .collect();
+            if !public {
+                private = Some(PrivateOut { score, key: private_key.clone().unwrap_or_default(), programs: section.programs.len() });
+                continue;
+            }
             overall.passed += score.passed;
             overall.total += score.total;
             out_sections.push(SectionOut { id: section.id, title: section.title, about: section.about.clone(), score, tests });
@@ -910,19 +1100,20 @@ pub fn run(specs: &[String], tier: Tier, versions: &[String], options: &[String]
             same_output: twice.then_some(same_output),
             sections: out_sections,
             quality: (!passes.is_empty()).then(|| Summary::of(&passes)),
+            private,
         };
         let file_name: String = name.chars().map(|c| if c.is_ascii_alphanumeric() || c == '-' || c == '_' { c } else { '-' }).collect();
         let path: PathBuf = out.join(format!("{file_name}-{}.json", tier.name()));
         fs::write(&path, serde_json::to_string(&result).unwrap() + "\n").expect("write result");
         if gallery {
-            let (kept, omitted) = gallery::cap(outcomes.into_iter().filter_map(|o| o.3).collect());
+            let (kept, omitted) = gallery::cap(outcomes.into_iter().filter_map(|o| o.3).filter(|(id, _)| *id != "private").collect());
             let entries = kept
                 .into_par_iter()
                 .map(|(s, p, q, e)| {
                     e.unwrap_or_else(|| {
                         let program = &sections[s].programs[p];
                         let base = tier_profiles[q];
-                        let profile = Profile { extra: Extra { transform: base.extra.transform, obfuscate: base.extra.obfuscate, env: base.extra.env, broken: base.extra.broken, typed: base.extra.typed, compiler: base.extra.compiler, readable: base.extra.readable, type_info: base.extra.type_info.max(program.extra.type_info), ..program.extra }, ..base };
+                        let profile = Profile { extra: Extra { transform: base.extra.transform, obfuscate: base.extra.obfuscate, env: base.extra.env, broken: base.extra.broken, typed: base.extra.typed, compiler: base.extra.compiler, readable: base.extra.readable, spoof: base.extra.spoof, type_info: base.extra.type_info.max(program.extra.type_info), ..program.extra }, ..base };
                         let verdict = roundtrip::check(&program.source, program.library.as_ref(), profile, decompiler);
                         let shrink = verdict.kind.is_failure();
                         gallery::entry(sections[s].id, &program.name, &program.source, program.library.as_ref(), profile, decompiler, verdict, shrink)
@@ -944,6 +1135,9 @@ pub fn run(specs: &[String], tier: Tier, versions: &[String], options: &[String]
             if twice { format!(", same output again on {}/{}", same_output.passed, same_output.total) } else { String::new() },
             path.display()
         );
+        if let Some(p) = &result.private {
+            println!("  private: {}/{} ({:.1}%, key {})", p.score.passed, p.score.total, p.score.passed as f64 * 100.0 / p.score.total.max(1) as f64, p.key);
+        }
         if sign_results && let Err(e) = sign(&path) {
             eprintln!("  couldn't sign {}: {e}", path.display());
         }
@@ -1106,7 +1300,7 @@ pub fn backfill(result: &Path, spec: &str, reduce: bool) -> ExitCode {
         .map(|&(s, p, q, recorded)| {
             let program = &sections[s].programs[p];
             let base = tier_profiles[q];
-            let profile = Profile { extra: Extra { transform: base.extra.transform, obfuscate: base.extra.obfuscate, env: base.extra.env, broken: base.extra.broken, typed: base.extra.typed, compiler: base.extra.compiler, readable: base.extra.readable, type_info: base.extra.type_info.max(program.extra.type_info), ..program.extra }, ..base };
+            let profile = Profile { extra: Extra { transform: base.extra.transform, obfuscate: base.extra.obfuscate, env: base.extra.env, broken: base.extra.broken, typed: base.extra.typed, compiler: base.extra.compiler, readable: base.extra.readable, spoof: base.extra.spoof, type_info: base.extra.type_info.max(program.extra.type_info), ..program.extra }, ..base };
             let verdict = roundtrip::check(&program.source, program.library.as_ref(), profile, &decompiler);
             let differs = verdict.kind != recorded;
             let shrink = reduce && verdict.kind.is_failure();
