@@ -27,9 +27,9 @@ for f in *.json */*.json; do
 	sum=$(sha256sum "$f" | cut -d' ' -f1)
 	jq -c --arg file "$f" --arg sum "$sum" --argjson web "$web" --argjson archived "$archived" '{
 		file: $file, sha256: $sum, decompiler: .decompiler.name, version: .decompiler.version, options: .decompiler.options,
-		tier: .suite.tier, hash: .suite.hash, score, totals, same_calls, same_output, created, seconds,
+		tier: .suite.tier, hash: .suite.hash, score, private: (.private // null), totals, same_calls, same_output, created, seconds,
 		web: (.decompiler.name as $n | $web | index($n) != null), archived: $archived,
-		levels: ([.profiles[] | (capture("\\+[xob](?<l>[0-9])") // {l: null}) | .l] as $lv
+		levels: ([.profiles[] | (capture("\\+[xobs](?<l>[0-9])") // {l: null}) | .l] as $lv
 			| if ($lv | map(select(. != null)) | length) == 0 then null else
 				reduce (.sections[].tests[].results | split("") | to_entries[]) as $e ({};
 					$lv[$e.key] as $l

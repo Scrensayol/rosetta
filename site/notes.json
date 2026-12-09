@@ -1,33 +1,29 @@
 {
-	"suite": "rosetta-6",
-	"updated": "2026-12-06",
+	"suite": "rosetta-7",
+	"updated": "2026-12-09",
 	"notes": [
 		{
-			"text": "a decompile that runs past 30 seconds counts as failed. sunberry's obfuscated and nightmare runs, and AnnonyA's and Tovek's obfuscated, were rerun alone after first running next to the web benches. most of their timeouts stayed (sunberry 630 and 526, AnnonyA 475, Tovek 150), so those are the decompilers' own.",
-			"runs": ["sunberry-obfuscated", "sunberry-nightmare", "annonya-obfuscated", "tovek-obfuscated"]
+			"text": "rosetta-7 is still being benched: what's here is what has finished so far. the rest (full, hard tiers, malformed, obfuscated and nightmare for most decompilers, Oracle and luacid past spoof, Composite past spoof) lands as it finishes. rosetta-6's results are still up under the archive."
 		},
 		{
-			"text": "luarust is on 2.11 for every tier, benched 2026-12-06 the night it shipped (up from 2.10: hard-full 85.9% → 99.9%, matrix 43.7% → 99.8%, nightmare 64.7% → 92.8%). it ran next to Oracle's bench, so a few of its timeouts may be the two sharing a laptop: 12 on malformed, 37 on obfuscated and 38 on nightmare, where 2.10 alone had 0, 13 and 192. luarust's and Oracle's malformed count an HTTP error as a refusal, since a web API can only fail malformed by hanging.",
-			"runs": ["luarust-malformed", "luarust-obfuscated", "luarust-nightmare", "oracle-malformed"]
+			"text": "new in rosetta-7: the spoof tier, which runs programs as Roblox does (Luau's fast paths on) and hands decompilers bytecode whose operands lie about what runs: swapped builtins and arguments, FASTCALLs that skip to the wrong CALL, imports, loops, captures and closures that say one thing and do another. every spoof is checked to stay valid bytecode that runs the same twice."
 		},
 		{
-			"text": "still to come: Oracle's obfuscated and nightmare tiers. its hard-full took 12.4 hours with no timeouts, so its score there is its own.",
-			"runs": ["oracle-hard-full"]
+			"text": "every result also has a private score: programs from a seed only the maintainer holds, plus hand-written cases run with secret inputs. it isn't in the totals or the ranking. it's there to show whether a decompiler does as well on programs nobody could have seen beforehand."
 		},
 		{
-			"text": "AnnonyA's hard-quick timeouts are its own: every one of them is at x7.",
-			"runs": ["annonya-hard-quick"]
+			"text": "since rosetta-7 every tier but observed runs with Luau's fast paths on, as Roblox does (thanks to .ch0nky's #5 and #6)."
 		},
 		{
-			"text": "the old core ran with its address space capped at 4 GiB, after one quick program took it to 4.7 GB. going over counts as a crash; its quick score is the same either way.",
+			"text": "the old core ran with its address space capped at 4 GiB, after one quick program took it to 4.7 GB. going over counts as a crash.",
 			"decompiler": "sunberry-old-core"
 		},
 		{
-			"text": "Composite ran as build luau 53262fd9d3d1 / rust 4584ff7834b5 for every tier. on hard-full both backends are wrong once at most: what they don't pass there they refuse (\"unstructured jump is not yet ported\").",
+			"text": "Composite ran as build luau 53262fd9d3d1 / rust 4584ff7834b5.",
 			"decompiler": "composite"
 		},
 		{
-			"text": "each tier's total leaves out what's unusable for it: the matrix tier, for one, can't use programs an older compiler doesn't take. rosetta-6 shipped with a line-exact tier, removed 2026-12-04: it kept line numbers in error messages, so it failed output laid out to read well, the thing the readable tier asks for."
+			"text": "each tier's total leaves out what's unusable for it: the matrix tier, for one, can't use programs an older compiler doesn't take."
 		}
 	]
 }
