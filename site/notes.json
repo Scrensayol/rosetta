@@ -1,6 +1,6 @@
 {
 	"suite": "rosetta-7",
-	"updated": "2026-12-09",
+	"updated": "2026-12-10",
 	"notes": [
 		{
 			"text": "rosetta-7 is still being benched: what's here is what has finished so far. the rest (full, hard tiers, malformed, obfuscated and nightmare for most decompilers, Oracle and luacid past spoof, Composite past spoof) lands as it finishes. rosetta-6's results are still up under the archive."

@@ -1,6 +1,82 @@
 {
   "results": [
     {
+      "file": "annonya-quick.json",
+      "sha256": "c5e79027a3c8dc269a967d2670c6632e8ecd4e947c5bd1ff53438c8e38edca04",
+      "decompiler": "annonya",
+      "version": "0.2.0-2cb8070",
+      "options": null,
+      "tier": "quick",
+      "hash": "c254516f31c18284",
+      "score": {
+        "passed": 1290,
+        "total": 1290
+      },
+      "private": {
+        "score": {
+          "passed": 132,
+          "total": 132
+        },
+        "key": "3d91f7ba2cd1",
+        "programs": 22
+      },
+      "totals": {
+        "pass": 1290,
+        "unusable": 6
+      },
+      "same_calls": {
+        "passed": 1264,
+        "total": 1290
+      },
+      "same_output": {
+        "passed": 1290,
+        "total": 1290
+      },
+      "created": "2026-12-09T18:49:28Z",
+      "seconds": 1405.36,
+      "web": false,
+      "archived": false,
+      "levels": null
+    },
+    {
+      "file": "composite-rust-quick.json",
+      "sha256": "92841850906caa87f125652eb1c8f62ba2ea483b31f8c5b7774e6c8ec7d00f6c",
+      "decompiler": "composite",
+      "version": "rust",
+      "options": "encoding=base64&telemetry=false&backend=rust; Composite build rust 4584ff7834b5",
+      "tier": "quick",
+      "hash": "c254516f31c18284",
+      "score": {
+        "passed": 1290,
+        "total": 1290
+      },
+      "private": {
+        "score": {
+          "passed": 132,
+          "total": 132
+        },
+        "key": "3d91f7ba2cd1",
+        "programs": 22
+      },
+      "totals": {
+        "pass": 1290,
+        "unusable": 6
+      },
+      "same_calls": {
+        "passed": 1282,
+        "total": 1290
+      },
+      "same_output": {
+        "passed": 1290,
+        "total": 1290
+      },
+      "created": "2026-12-09T19:11:39Z",
+      "seconds": 1628.26,
+      "web": true,
+      "archived": false,
+      "levels": null
+    },
+    {
       "file": "luarust-quick.json",
       "sha256": "12f281988f4ed46e6bca27ec0a7454f72d7365f058803e24043a1f590d79f9f8",
       "decompiler": "luarust",
@@ -34,6 +110,46 @@
       },
       "created": "2026-12-08T17:59:57Z",
       "seconds": 1006.77,
+      "web": true,
+      "archived": false,
+      "levels": null
+    },
+    {
+      "file": "composite-luau-quick.json",
+      "sha256": "b79223cd601bbf428558680b86b957b4ddb06bcf5ce1abc7860659ff839234c3",
+      "decompiler": "composite",
+      "version": "luau",
+      "options": "encoding=base64&telemetry=false&backend=luau; Composite build luau 53262fd9d3d1",
+      "tier": "quick",
+      "hash": "c254516f31c18284",
+      "score": {
+        "passed": 1284,
+        "total": 1290
+      },
+      "private": {
+        "score": {
+          "passed": 132,
+          "total": 132
+        },
+        "key": "3d91f7ba2cd1",
+        "programs": 22
+      },
+      "totals": {
+        "pass": 1284,
+        "unusable": 6,
+        "refused": 4,
+        "mismatch": 2
+      },
+      "same_calls": {
+        "passed": 1272,
+        "total": 1284
+      },
+      "same_output": {
+        "passed": 1284,
+        "total": 1284
+      },
+      "created": "2026-12-09T18:44:02Z",
+      "seconds": 2161.85,
       "web": true,
       "archived": false,
       "levels": null
@@ -79,15 +195,15 @@
       "levels": null
     },
     {
-      "file": "annonya-quick.json",
-      "sha256": "f96c6017a1b3c2d799944e8bb9b477de79f842bbad565328a4e57a8079b34536",
-      "decompiler": "annonya",
-      "version": "0.2.0-da2374e",
+      "file": "luacid-quick.json",
+      "sha256": "b13b73f239c594ab5a855e1395899af6590b2cdc6d111d3ac815c3228d54d630",
+      "decompiler": "luacid",
+      "version": null,
       "options": null,
       "tier": "quick",
       "hash": "c254516f31c18284",
       "score": {
-        "passed": 1240,
+        "passed": 1262,
         "total": 1290
       },
       "private": {
@@ -99,21 +215,22 @@
         "programs": 22
       },
       "totals": {
-        "pass": 1240,
+        "pass": 1262,
         "unusable": 6,
-        "mismatch": 50
+        "refused": 8,
+        "mismatch": 20
       },
       "same_calls": {
-        "passed": 1216,
-        "total": 1240
+        "passed": 1162,
+        "total": 1262
       },
       "same_output": {
-        "passed": 1240,
-        "total": 1240
+        "passed": 1262,
+        "total": 1262
       },
-      "created": "2026-12-08T18:08:34Z",
-      "seconds": 880.5,
-      "web": false,
+      "created": "2026-12-09T18:59:10Z",
+      "seconds": 3074.44,
+      "web": true,
       "archived": false,
       "levels": null
     },
@@ -153,6 +270,47 @@
       },
       "created": "2026-12-08T18:03:13Z",
       "seconds": 1115.34,
+      "web": true,
+      "archived": false,
+      "levels": null
+    },
+    {
+      "file": "oracle-quick.json",
+      "sha256": "e2c1c71fa97d5c190754e190d0dd8f8da77e5439178a841a7dc6ca0864ebf757",
+      "decompiler": "oracle",
+      "version": "v2",
+      "options": null,
+      "tier": "quick",
+      "hash": "c254516f31c18284",
+      "score": {
+        "passed": 1162,
+        "total": 1290
+      },
+      "private": {
+        "score": {
+          "passed": 121,
+          "total": 132
+        },
+        "key": "3d91f7ba2cd1",
+        "programs": 22
+      },
+      "totals": {
+        "pass": 1162,
+        "unusable": 6,
+        "refused": 2,
+        "recompile_failed": 4,
+        "mismatch": 122
+      },
+      "same_calls": {
+        "passed": 1142,
+        "total": 1162
+      },
+      "same_output": {
+        "passed": 1162,
+        "total": 1162
+      },
+      "created": "2026-12-09T18:49:27Z",
+      "seconds": 1405.05,
       "web": true,
       "archived": false,
       "levels": null
@@ -241,44 +399,353 @@
     },
     {
       "file": "fission-quick.json",
-      "sha256": "3b1f81886eb476135d731b3ecf3314a95f3c29be3443d77e212136663543636e",
+      "sha256": "84a379da6d2805356eaa79883df07a29d29790aefda03379e76e541e094735a4",
       "decompiler": "fission",
-      "version": "1.0.5-beta",
+      "version": "1.0.7-beta",
       "options": null,
       "tier": "quick",
       "hash": "c254516f31c18284",
       "score": {
-        "passed": 663,
+        "passed": 0,
         "total": 1290
       },
       "private": {
         "score": {
-          "passed": 55,
+          "passed": 0,
           "total": 132
         },
         "key": "3d91f7ba2cd1",
         "programs": 22
       },
       "totals": {
-        "pass": 663,
         "unusable": 6,
-        "refused": 2,
-        "recompile_failed": 168,
-        "mismatch": 457
+        "refused": 1290
       },
       "same_calls": {
-        "passed": 657,
-        "total": 663
+        "passed": 0,
+        "total": 0
       },
       "same_output": {
-        "passed": 522,
-        "total": 663
+        "passed": 0,
+        "total": 0
       },
-      "created": "2026-12-08T17:53:44Z",
-      "seconds": 98.64,
+      "created": "2026-12-09T18:25:48Z",
+      "seconds": 10.45,
       "web": false,
       "archived": false,
       "levels": null
+    },
+    {
+      "file": "annonya-malformed.json",
+      "sha256": "679e66bf5fe96125d8e1bea08d917dd53fd89de3cdf58852f289d51a63b5e193",
+      "decompiler": "annonya",
+      "version": "0.2.0-2cb8070",
+      "options": null,
+      "tier": "malformed",
+      "hash": "5814475ed8bf4e5a",
+      "score": {
+        "passed": 1260,
+        "total": 1260
+      },
+      "private": {
+        "score": {
+          "passed": 132,
+          "total": 132
+        },
+        "key": "3d91f7ba2cd1",
+        "programs": 22
+      },
+      "totals": {
+        "pass": 1260
+      },
+      "same_calls": {
+        "passed": 0,
+        "total": 0
+      },
+      "same_output": null,
+      "created": "2026-12-10T03:13:34Z",
+      "seconds": 243.56,
+      "web": false,
+      "archived": false,
+      "levels": {
+        "1": {
+          "total": 210,
+          "passed": 210
+        },
+        "2": {
+          "total": 210,
+          "passed": 210
+        },
+        "3": {
+          "total": 210,
+          "passed": 210
+        },
+        "4": {
+          "total": 210,
+          "passed": 210
+        },
+        "5": {
+          "total": 210,
+          "passed": 210
+        },
+        "6": {
+          "total": 210,
+          "passed": 210
+        }
+      }
+    },
+    {
+      "file": "annonya-matrix.json",
+      "sha256": "4980e9483b0535012dd33e2f99d646523c33331455ff037de7d90c2f561be49b",
+      "decompiler": "annonya",
+      "version": "0.2.0-2cb8070",
+      "options": null,
+      "tier": "matrix",
+      "hash": "05d2c8774cd2c643",
+      "score": {
+        "passed": 1010,
+        "total": 1010
+      },
+      "private": {
+        "score": {
+          "passed": 104,
+          "total": 104
+        },
+        "key": "3d91f7ba2cd1",
+        "programs": 22
+      },
+      "totals": {
+        "pass": 1010,
+        "unusable": 280
+      },
+      "same_calls": {
+        "passed": 989,
+        "total": 1010
+      },
+      "same_output": {
+        "passed": 1010,
+        "total": 1010
+      },
+      "created": "2026-12-10T03:07:16Z",
+      "seconds": 902.08,
+      "web": false,
+      "archived": false,
+      "levels": null
+    },
+    {
+      "file": "composite-luau-malformed.json",
+      "sha256": "f2ed82b038430f49d3213730374fe4f75af8dedd0a0baff212baf7e493d3d218",
+      "decompiler": "composite",
+      "version": "luau",
+      "options": "encoding=base64&telemetry=false&backend=luau; Composite build luau 53262fd9d3d1",
+      "tier": "malformed",
+      "hash": "5814475ed8bf4e5a",
+      "score": {
+        "passed": 1260,
+        "total": 1260
+      },
+      "private": {
+        "score": {
+          "passed": 132,
+          "total": 132
+        },
+        "key": "3d91f7ba2cd1",
+        "programs": 22
+      },
+      "totals": {
+        "pass": 1260
+      },
+      "same_calls": {
+        "passed": 0,
+        "total": 0
+      },
+      "same_output": null,
+      "created": "2026-12-10T11:30:54Z",
+      "seconds": 597.81,
+      "web": true,
+      "archived": false,
+      "levels": {
+        "1": {
+          "total": 210,
+          "passed": 210
+        },
+        "2": {
+          "total": 210,
+          "passed": 210
+        },
+        "3": {
+          "total": 210,
+          "passed": 210
+        },
+        "4": {
+          "total": 210,
+          "passed": 210
+        },
+        "5": {
+          "total": 210,
+          "passed": 210
+        },
+        "6": {
+          "total": 210,
+          "passed": 210
+        }
+      }
+    },
+    {
+      "file": "composite-rust-malformed.json",
+      "sha256": "67ba6f79cca78d4a9f58abdef3ba1b2d3550cc55e9b1fafc9bad7e049871f926",
+      "decompiler": "composite",
+      "version": "rust",
+      "options": "encoding=base64&telemetry=false&backend=rust; Composite build rust 4584ff7834b5",
+      "tier": "malformed",
+      "hash": "5814475ed8bf4e5a",
+      "score": {
+        "passed": 1260,
+        "total": 1260
+      },
+      "private": {
+        "score": {
+          "passed": 132,
+          "total": 132
+        },
+        "key": "3d91f7ba2cd1",
+        "programs": 22
+      },
+      "totals": {
+        "pass": 1260
+      },
+      "same_calls": {
+        "passed": 0,
+        "total": 0
+      },
+      "same_output": null,
+      "created": "2026-12-10T11:39:16Z",
+      "seconds": 486.28,
+      "web": true,
+      "archived": false,
+      "levels": {
+        "1": {
+          "total": 210,
+          "passed": 210
+        },
+        "2": {
+          "total": 210,
+          "passed": 210
+        },
+        "3": {
+          "total": 210,
+          "passed": 210
+        },
+        "4": {
+          "total": 210,
+          "passed": 210
+        },
+        "5": {
+          "total": 210,
+          "passed": 210
+        },
+        "6": {
+          "total": 210,
+          "passed": 210
+        }
+      }
+    },
+    {
+      "file": "composite-rust-matrix.json",
+      "sha256": "18d060a567476b920fb9273543ece6e1680dc91aa6b5b9c2a60a74ace1b7a2ec",
+      "decompiler": "composite",
+      "version": "rust",
+      "options": "encoding=base64&telemetry=false&backend=rust; Composite build rust 4584ff7834b5",
+      "tier": "matrix",
+      "hash": "05d2c8774cd2c643",
+      "score": {
+        "passed": 1010,
+        "total": 1010
+      },
+      "private": {
+        "score": {
+          "passed": 104,
+          "total": 104
+        },
+        "key": "3d91f7ba2cd1",
+        "programs": 22
+      },
+      "totals": {
+        "pass": 1010,
+        "unusable": 280
+      },
+      "same_calls": {
+        "passed": 1004,
+        "total": 1010
+      },
+      "same_output": {
+        "passed": 1009,
+        "total": 1009
+      },
+      "created": "2026-12-10T11:20:43Z",
+      "seconds": 1038.56,
+      "web": true,
+      "archived": false,
+      "levels": null
+    },
+    {
+      "file": "fission-malformed.json",
+      "sha256": "0a4dffa54208ac8ceafe579b25a7a571ccc23c81f5f68e15f7467ab7c1712db9",
+      "decompiler": "fission",
+      "version": "1.0.7-beta",
+      "options": null,
+      "tier": "malformed",
+      "hash": "5814475ed8bf4e5a",
+      "score": {
+        "passed": 1260,
+        "total": 1260
+      },
+      "private": {
+        "score": {
+          "passed": 132,
+          "total": 132
+        },
+        "key": "3d91f7ba2cd1",
+        "programs": 22
+      },
+      "totals": {
+        "pass": 1260
+      },
+      "same_calls": {
+        "passed": 0,
+        "total": 0
+      },
+      "same_output": null,
+      "created": "2026-12-10T03:09:21Z",
+      "seconds": 4.94,
+      "web": false,
+      "archived": false,
+      "levels": {
+        "1": {
+          "total": 210,
+          "passed": 210
+        },
+        "2": {
+          "total": 210,
+          "passed": 210
+        },
+        "3": {
+          "total": 210,
+          "passed": 210
+        },
+        "4": {
+          "total": 210,
+          "passed": 210
+        },
+        "5": {
+          "total": 210,
+          "passed": 210
+        },
+        "6": {
+          "total": 210,
+          "passed": 210
+        }
+      }
     },
     {
       "file": "lua-expert-malformed.json",
@@ -310,6 +777,65 @@
       "same_output": null,
       "created": "2026-12-08T19:20:08Z",
       "seconds": 386.14,
+      "web": true,
+      "archived": false,
+      "levels": {
+        "1": {
+          "total": 210,
+          "passed": 210
+        },
+        "2": {
+          "total": 210,
+          "passed": 210
+        },
+        "3": {
+          "total": 210,
+          "passed": 210
+        },
+        "4": {
+          "total": 210,
+          "passed": 210
+        },
+        "5": {
+          "total": 210,
+          "passed": 210
+        },
+        "6": {
+          "total": 210,
+          "passed": 210
+        }
+      }
+    },
+    {
+      "file": "luacid-malformed.json",
+      "sha256": "0d0838887c969c814a60c3fa28d3bd9ab999c01c27530186b4d9682dc6be76bb",
+      "decompiler": "luacid",
+      "version": null,
+      "options": null,
+      "tier": "malformed",
+      "hash": "5814475ed8bf4e5a",
+      "score": {
+        "passed": 1260,
+        "total": 1260
+      },
+      "private": {
+        "score": {
+          "passed": 132,
+          "total": 132
+        },
+        "key": "3d91f7ba2cd1",
+        "programs": 22
+      },
+      "totals": {
+        "pass": 1260
+      },
+      "same_calls": {
+        "passed": 0,
+        "total": 0
+      },
+      "same_output": null,
+      "created": "2026-12-09T23:04:47Z",
+      "seconds": 1463.62,
       "web": true,
       "archived": false,
       "levels": {
@@ -399,6 +925,65 @@
       }
     },
     {
+      "file": "oracle-malformed.json",
+      "sha256": "b03b7b5008744da751606aa18f8984a24af5ea0e14b1897b63a121afb7f76c8d",
+      "decompiler": "oracle",
+      "version": "v2",
+      "options": null,
+      "tier": "malformed",
+      "hash": "5814475ed8bf4e5a",
+      "score": {
+        "passed": 1260,
+        "total": 1260
+      },
+      "private": {
+        "score": {
+          "passed": 132,
+          "total": 132
+        },
+        "key": "3d91f7ba2cd1",
+        "programs": 22
+      },
+      "totals": {
+        "pass": 1260
+      },
+      "same_calls": {
+        "passed": 0,
+        "total": 0
+      },
+      "same_output": null,
+      "created": "2026-12-09T22:13:01Z",
+      "seconds": 778.98,
+      "web": true,
+      "archived": false,
+      "levels": {
+        "1": {
+          "total": 210,
+          "passed": 210
+        },
+        "2": {
+          "total": 210,
+          "passed": 210
+        },
+        "3": {
+          "total": 210,
+          "passed": 210
+        },
+        "4": {
+          "total": 210,
+          "passed": 210
+        },
+        "5": {
+          "total": 210,
+          "passed": 210
+        },
+        "6": {
+          "total": 210,
+          "passed": 210
+        }
+      }
+    },
+    {
       "file": "luarust-observed.json",
       "sha256": "6709acc138d9be0b7fa76462c4b497275052f97eb7ba308f95e690ae6279580e",
       "decompiler": "luarust",
@@ -437,6 +1022,66 @@
       "levels": null
     },
     {
+      "file": "tovek-malformed.json",
+      "sha256": "77e3b617778dbb5585f28190fdf37a52317d848bf1b3aff44165f68cbabc5fc7",
+      "decompiler": "tovek",
+      "version": "2.7",
+      "options": null,
+      "tier": "malformed",
+      "hash": "5814475ed8bf4e5a",
+      "score": {
+        "passed": 1259,
+        "total": 1260
+      },
+      "private": {
+        "score": {
+          "passed": 132,
+          "total": 132
+        },
+        "key": "3d91f7ba2cd1",
+        "programs": 22
+      },
+      "totals": {
+        "pass": 1259,
+        "decompile_failed": 1
+      },
+      "same_calls": {
+        "passed": 0,
+        "total": 0
+      },
+      "same_output": null,
+      "created": "2026-12-10T03:09:08Z",
+      "seconds": 31.15,
+      "web": false,
+      "archived": false,
+      "levels": {
+        "1": {
+          "total": 210,
+          "passed": 209
+        },
+        "2": {
+          "total": 210,
+          "passed": 210
+        },
+        "3": {
+          "total": 210,
+          "passed": 210
+        },
+        "4": {
+          "total": 210,
+          "passed": 210
+        },
+        "5": {
+          "total": 210,
+          "passed": 210
+        },
+        "6": {
+          "total": 210,
+          "passed": 210
+        }
+      }
+    },
+    {
       "file": "luarust-matrix.json",
       "sha256": "dd10924bad83c6c4a84d1f39a86c76efdd2e558484e13c69a238a31ac64c4371",
       "decompiler": "luarust",
@@ -472,6 +1117,313 @@
       },
       "created": "2026-12-08T19:23:32Z",
       "seconds": 590.94,
+      "web": true,
+      "archived": false,
+      "levels": null
+    },
+    {
+      "file": "luarust-hard-full.json",
+      "sha256": "c001bdd70967b6a7f659850ae122b3b447dd0760f99e50d27ba4f42ef4cd0d33",
+      "decompiler": "luarust",
+      "version": "2.11",
+      "options": null,
+      "tier": "hard-full",
+      "hash": "bb9d483c8cb3e9f5",
+      "score": {
+        "passed": 12654,
+        "total": 12682
+      },
+      "private": {
+        "score": {
+          "passed": 2407,
+          "total": 2412
+        },
+        "key": "3d91f7ba2cd1",
+        "programs": 402
+      },
+      "totals": {
+        "pass": 12654,
+        "unusable": 14,
+        "decompile_failed": 6,
+        "recompile_failed": 2,
+        "mismatch": 20
+      },
+      "same_calls": {
+        "passed": 12431,
+        "total": 12650
+      },
+      "same_output": null,
+      "created": "2026-12-10T00:45:55Z",
+      "seconds": 7531.75,
+      "web": true,
+      "archived": false,
+      "levels": {
+        "7": {
+          "total": 4226,
+          "passed": 4203
+        },
+        "2": {
+          "total": 2115,
+          "passed": 2114
+        },
+        "4": {
+          "total": 2113,
+          "passed": 2112
+        },
+        "1": {
+          "total": 2115,
+          "passed": 2115
+        },
+        "6": {
+          "total": 2113,
+          "passed": 2110
+        }
+      }
+    },
+    {
+      "file": "luacid-full.json",
+      "sha256": "da6c541e8f3fab2ab01a4ea752119690eb29bed0d6f7ae68b02b93f71ab58731",
+      "decompiler": "luacid",
+      "version": null,
+      "options": null,
+      "tier": "full",
+      "hash": "20ddfc6be2a18ccb",
+      "score": {
+        "passed": 12654,
+        "total": 12690
+      },
+      "private": {
+        "score": {
+          "passed": 2412,
+          "total": 2412
+        },
+        "key": "3d91f7ba2cd1",
+        "programs": 402
+      },
+      "totals": {
+        "pass": 12654,
+        "unusable": 6,
+        "refused": 10,
+        "mismatch": 26
+      },
+      "same_calls": {
+        "passed": 11866,
+        "total": 12654
+      },
+      "same_output": null,
+      "created": "2026-12-10T07:34:25Z",
+      "seconds": 16006.85,
+      "web": true,
+      "archived": false,
+      "levels": null
+    },
+    {
+      "file": "annonya-observed.json",
+      "sha256": "339089f24960be5ae799c4a0119394829fb625caf6118dd27243aad2c47a570b",
+      "decompiler": "annonya",
+      "version": "0.2.0-2cb8070",
+      "options": null,
+      "tier": "observed",
+      "hash": "db45f823b3b8c1af",
+      "score": {
+        "passed": 1292,
+        "total": 1296
+      },
+      "private": {
+        "score": {
+          "passed": 132,
+          "total": 132
+        },
+        "key": "3d91f7ba2cd1",
+        "programs": 22
+      },
+      "totals": {
+        "pass": 1292,
+        "mismatch": 4
+      },
+      "same_calls": {
+        "passed": 1266,
+        "total": 1292
+      },
+      "same_output": {
+        "passed": 1292,
+        "total": 1292
+      },
+      "created": "2026-12-09T19:13:38Z",
+      "seconds": 1417.24,
+      "web": false,
+      "archived": false,
+      "levels": null
+    },
+    {
+      "file": "composite-luau-matrix.json",
+      "sha256": "d45898b2bcf7efacdeeff6c963d94e40087a91dcd32aae3af800a5776d603be5",
+      "decompiler": "composite",
+      "version": "luau",
+      "options": "encoding=base64&telemetry=false&backend=luau; Composite build luau 53262fd9d3d1",
+      "tier": "matrix",
+      "hash": "05d2c8774cd2c643",
+      "score": {
+        "passed": 1006,
+        "total": 1010
+      },
+      "private": {
+        "score": {
+          "passed": 104,
+          "total": 104
+        },
+        "key": "3d91f7ba2cd1",
+        "programs": 22
+      },
+      "totals": {
+        "pass": 1006,
+        "unusable": 280,
+        "mismatch": 4
+      },
+      "same_calls": {
+        "passed": 1000,
+        "total": 1006
+      },
+      "same_output": {
+        "passed": 1006,
+        "total": 1006
+      },
+      "created": "2026-12-10T01:09:06Z",
+      "seconds": 1380.97,
+      "web": true,
+      "archived": false,
+      "levels": null
+    },
+    {
+      "file": "sunberry-full.json",
+      "sha256": "bc16ef47881fba5ebd3abf4c70f18977a0e858f186181ccd6f26570e5ee42fed",
+      "decompiler": "sunberry",
+      "version": "0.5.7-c2e089e",
+      "options": null,
+      "tier": "full",
+      "hash": "20ddfc6be2a18ccb",
+      "score": {
+        "passed": 12624,
+        "total": 12690
+      },
+      "private": {
+        "score": {
+          "passed": 2401,
+          "total": 2412
+        },
+        "key": "3d91f7ba2cd1",
+        "programs": 402
+      },
+      "totals": {
+        "pass": 12624,
+        "unusable": 6,
+        "refused": 12,
+        "mismatch": 54
+      },
+      "same_calls": {
+        "passed": 12590,
+        "total": 12624
+      },
+      "same_output": null,
+      "created": "2026-12-10T12:11:16Z",
+      "seconds": 208.73,
+      "web": false,
+      "archived": false,
+      "levels": null
+    },
+    {
+      "file": "luarust-hard-quick.json",
+      "sha256": "ea565fb7bb23865b8b4ff243323fbd49034241afdea4b7c43d363435c5197184",
+      "decompiler": "luarust",
+      "version": "2.11",
+      "options": null,
+      "tier": "hard-quick",
+      "hash": "8e196537574afa26",
+      "score": {
+        "passed": 1278,
+        "total": 1286
+      },
+      "private": {
+        "score": {
+          "passed": 131,
+          "total": 132
+        },
+        "key": "3d91f7ba2cd1",
+        "programs": 22
+      },
+      "totals": {
+        "pass": 1278,
+        "unusable": 10,
+        "decompile_failed": 4,
+        "mismatch": 4
+      },
+      "same_calls": {
+        "passed": 1251,
+        "total": 1274
+      },
+      "same_output": {
+        "passed": 1266,
+        "total": 1266
+      },
+      "created": "2026-12-09T18:36:50Z",
+      "seconds": 1740.79,
+      "web": true,
+      "archived": false,
+      "levels": {
+        "7": {
+          "total": 428,
+          "passed": 424
+        },
+        "2": {
+          "total": 215,
+          "passed": 215
+        },
+        "4": {
+          "total": 214,
+          "passed": 212
+        },
+        "1": {
+          "total": 215,
+          "passed": 214
+        },
+        "6": {
+          "total": 214,
+          "passed": 213
+        }
+      }
+    },
+    {
+      "file": "luarust-full.json",
+      "sha256": "c80386bd60d3b9175cce57edc9e91d614826f33c0c0933e7f68e2966bde83441",
+      "decompiler": "luarust",
+      "version": "2.11",
+      "options": null,
+      "tier": "full",
+      "hash": "20ddfc6be2a18ccb",
+      "score": {
+        "passed": 12536,
+        "total": 12690
+      },
+      "private": {
+        "score": {
+          "passed": 2376,
+          "total": 2412
+        },
+        "key": "3d91f7ba2cd1",
+        "programs": 402
+      },
+      "totals": {
+        "pass": 12536,
+        "unusable": 6,
+        "decompile_failed": 154
+      },
+      "same_calls": {
+        "passed": 12499,
+        "total": 12536
+      },
+      "same_output": null,
+      "created": "2026-12-09T20:41:21Z",
+      "seconds": 4849.85,
       "web": true,
       "archived": false,
       "levels": null
@@ -556,6 +1508,143 @@
       "levels": null
     },
     {
+      "file": "sunberry-malformed.json",
+      "sha256": "b48264c1908b3523a56f674d01e7d39404795042884e48752d2233c5ab617c81",
+      "decompiler": "sunberry",
+      "version": "0.5.7-c2e089e",
+      "options": null,
+      "tier": "malformed",
+      "hash": "5814475ed8bf4e5a",
+      "score": {
+        "passed": 1238,
+        "total": 1260
+      },
+      "private": {
+        "score": {
+          "passed": 129,
+          "total": 132
+        },
+        "key": "3d91f7ba2cd1",
+        "programs": 22
+      },
+      "totals": {
+        "pass": 1238,
+        "decompile_failed": 22
+      },
+      "same_calls": {
+        "passed": 0,
+        "total": 0
+      },
+      "same_output": null,
+      "created": "2026-12-10T03:08:14Z",
+      "seconds": 46.13,
+      "web": false,
+      "archived": false,
+      "levels": {
+        "1": {
+          "total": 210,
+          "passed": 210
+        },
+        "2": {
+          "total": 210,
+          "passed": 207
+        },
+        "3": {
+          "total": 210,
+          "passed": 207
+        },
+        "4": {
+          "total": 210,
+          "passed": 202
+        },
+        "5": {
+          "total": 210,
+          "passed": 203
+        },
+        "6": {
+          "total": 210,
+          "passed": 209
+        }
+      }
+    },
+    {
+      "file": "lua-expert-full.json",
+      "sha256": "dd8dbcff51e488a88c69e20c1ecd155c9273ead9f3eeab250dfdbd2f91bd5857",
+      "decompiler": "lua.expert",
+      "version": null,
+      "options": null,
+      "tier": "full",
+      "hash": "20ddfc6be2a18ccb",
+      "score": {
+        "passed": 12445,
+        "total": 12690
+      },
+      "private": {
+        "score": {
+          "passed": 2368,
+          "total": 2412
+        },
+        "key": "3d91f7ba2cd1",
+        "programs": 402
+      },
+      "totals": {
+        "pass": 12445,
+        "unusable": 6,
+        "refused": 215,
+        "mismatch": 30
+      },
+      "same_calls": {
+        "passed": 12247,
+        "total": 12445
+      },
+      "same_output": null,
+      "created": "2026-12-09T19:20:04Z",
+      "seconds": 4325.68,
+      "web": true,
+      "archived": false,
+      "levels": null
+    },
+    {
+      "file": "luacid-matrix.json",
+      "sha256": "df973295ac09a5237c1ec7758d9274eac7b1dcbd1398ff749f35ec6fab0fa6ad",
+      "decompiler": "luacid",
+      "version": null,
+      "options": null,
+      "tier": "matrix",
+      "hash": "05d2c8774cd2c643",
+      "score": {
+        "passed": 988,
+        "total": 1010
+      },
+      "private": {
+        "score": {
+          "passed": 104,
+          "total": 104
+        },
+        "key": "3d91f7ba2cd1",
+        "programs": 22
+      },
+      "totals": {
+        "pass": 988,
+        "unusable": 280,
+        "refused": 10,
+        "mismatch": 12
+      },
+      "same_calls": {
+        "passed": 908,
+        "total": 988
+      },
+      "same_output": {
+        "passed": 988,
+        "total": 988
+      },
+      "created": "2026-12-09T22:40:11Z",
+      "seconds": 2408.78,
+      "web": true,
+      "archived": false,
+      "levels": null
+    },
+    {
       "file": "lua-expert-matrix.json",
       "sha256": "4de1f309d44e5e82843cd7da68c082938ee10d9668b0aedf98e4856d01549e28",
       "decompiler": "lua.expert",
@@ -630,6 +1719,125 @@
       },
       "created": "2026-12-08T18:31:51Z",
       "seconds": 982.81,
+      "web": true,
+      "archived": false,
+      "levels": null
+    },
+    {
+      "file": "oracle-matrix.json",
+      "sha256": "98897dc9e55f916ed8c798bc55713eeeb87366d714c5664c03e35ce6ecee12a2",
+      "decompiler": "oracle",
+      "version": "v2",
+      "options": null,
+      "tier": "matrix",
+      "hash": "05d2c8774cd2c643",
+      "score": {
+        "passed": 968,
+        "total": 1010
+      },
+      "private": {
+        "score": {
+          "passed": 104,
+          "total": 104
+        },
+        "key": "3d91f7ba2cd1",
+        "programs": 22
+      },
+      "totals": {
+        "pass": 968,
+        "unusable": 280,
+        "refused": 6,
+        "recompile_failed": 5,
+        "mismatch": 31
+      },
+      "same_calls": {
+        "passed": 958,
+        "total": 968
+      },
+      "same_output": {
+        "passed": 967,
+        "total": 967
+      },
+      "created": "2026-12-09T21:59:51Z",
+      "seconds": 1037.34,
+      "web": true,
+      "archived": false,
+      "levels": null
+    },
+    {
+      "file": "oracle-observed.json",
+      "sha256": "5620d2de254b80968de6df19ec8147718de8b65e2e42f329e4115d0d5bc503ab",
+      "decompiler": "oracle",
+      "version": "v2",
+      "options": null,
+      "tier": "observed",
+      "hash": "db45f823b3b8c1af",
+      "score": {
+        "passed": 1216,
+        "total": 1296
+      },
+      "private": {
+        "score": {
+          "passed": 127,
+          "total": 132
+        },
+        "key": "3d91f7ba2cd1",
+        "programs": 22
+      },
+      "totals": {
+        "pass": 1216,
+        "refused": 2,
+        "recompile_failed": 4,
+        "mismatch": 74
+      },
+      "same_calls": {
+        "passed": 1192,
+        "total": 1216
+      },
+      "same_output": {
+        "passed": 1215,
+        "total": 1215
+      },
+      "created": "2026-12-09T19:13:08Z",
+      "seconds": 1402.88,
+      "web": true,
+      "archived": false,
+      "levels": null
+    },
+    {
+      "file": "oracle-full.json",
+      "sha256": "e6cbfc6c02e47d95d92fd6d92d9e8b46de7dae4e616444b5494678c7288dd381",
+      "decompiler": "oracle",
+      "version": "v2",
+      "options": null,
+      "tier": "full",
+      "hash": "20ddfc6be2a18ccb",
+      "score": {
+        "passed": 11529,
+        "total": 12690
+      },
+      "private": {
+        "score": {
+          "passed": 2193,
+          "total": 2412
+        },
+        "key": "3d91f7ba2cd1",
+        "programs": 402
+      },
+      "totals": {
+        "pass": 11529,
+        "unusable": 6,
+        "refused": 2,
+        "recompile_failed": 14,
+        "mismatch": 1145
+      },
+      "same_calls": {
+        "passed": 11456,
+        "total": 11529
+      },
+      "same_output": null,
+      "created": "2026-12-10T09:21:00Z",
+      "seconds": 6381.95,
       "web": true,
       "archived": false,
       "levels": null
@@ -713,40 +1921,40 @@
       "levels": null
     },
     {
-      "file": "annonya-observed.json",
-      "sha256": "5be9826bca66c2eee81da8b9cb6a332cac476636154f16c89f84ec1428df9cac",
-      "decompiler": "annonya",
-      "version": "0.2.0-da2374e",
-      "options": null,
+      "file": "composite-rust-observed.json",
+      "sha256": "1238d349078c1fd43926fb22f7eb5b5068ab63fa8bc2557f8c0c77368af30156",
+      "decompiler": "composite",
+      "version": "rust",
+      "options": "encoding=base64&telemetry=false&backend=rust; Composite build rust 4584ff7834b5",
       "tier": "observed",
       "hash": "db45f823b3b8c1af",
       "score": {
-        "passed": 1141,
+        "passed": 1076,
         "total": 1296
       },
       "private": {
         "score": {
-          "passed": 118,
+          "passed": 114,
           "total": 132
         },
         "key": "3d91f7ba2cd1",
         "programs": 22
       },
       "totals": {
-        "pass": 1141,
-        "mismatch": 155
+        "pass": 1076,
+        "mismatch": 220
       },
       "same_calls": {
-        "passed": 1119,
-        "total": 1141
+        "passed": 1068,
+        "total": 1076
       },
       "same_output": {
-        "passed": 1141,
-        "total": 1141
+        "passed": 1076,
+        "total": 1076
       },
-      "created": "2026-12-08T18:31:26Z",
-      "seconds": 829.42,
-      "web": false,
+      "created": "2026-12-09T20:07:00Z",
+      "seconds": 1195.36,
+      "web": true,
       "archived": false,
       "levels": null
     },
@@ -791,6 +1999,45 @@
       "levels": null
     },
     {
+      "file": "composite-luau-observed.json",
+      "sha256": "69e8683bf89f1b692261891f375c00d8e31e17b80fccab18cc1935da7262d950",
+      "decompiler": "composite",
+      "version": "luau",
+      "options": "encoding=base64&telemetry=false&backend=luau; Composite build luau 53262fd9d3d1",
+      "tier": "observed",
+      "hash": "db45f823b3b8c1af",
+      "score": {
+        "passed": 1052,
+        "total": 1296
+      },
+      "private": {
+        "score": {
+          "passed": 118,
+          "total": 132
+        },
+        "key": "3d91f7ba2cd1",
+        "programs": 22
+      },
+      "totals": {
+        "pass": 1052,
+        "refused": 4,
+        "mismatch": 240
+      },
+      "same_calls": {
+        "passed": 1040,
+        "total": 1052
+      },
+      "same_output": {
+        "passed": 1052,
+        "total": 1052
+      },
+      "created": "2026-12-09T19:46:53Z",
+      "seconds": 2085.18,
+      "web": true,
+      "archived": false,
+      "levels": null
+    },
+    {
       "file": "tovek-observed.json",
       "sha256": "1d003137cdd629e5e40dc9f53cd2ac16c41722eab2ab4f3bf8a74900ffe5c4cc",
       "decompiler": "tovek",
@@ -827,6 +2074,362 @@
       "created": "2026-12-08T18:13:04Z",
       "seconds": 117.36,
       "web": false,
+      "archived": false,
+      "levels": null
+    },
+    {
+      "file": "oracle-readable.json",
+      "sha256": "18bc74ceba7d97da5778e1a8e66be1ecd4ab454d4a4541e65fb869c1cc12e9fd",
+      "decompiler": "oracle",
+      "version": "v2",
+      "options": null,
+      "tier": "readable",
+      "hash": "a8e5ad0a8af64462",
+      "score": {
+        "passed": 1034,
+        "total": 1290
+      },
+      "private": {
+        "score": {
+          "passed": 103,
+          "total": 132
+        },
+        "key": "3d91f7ba2cd1",
+        "programs": 22
+      },
+      "totals": {
+        "pass": 1034,
+        "unusable": 6,
+        "refused": 3,
+        "recompile_failed": 4,
+        "mismatch": 249
+      },
+      "same_calls": {
+        "passed": 1014,
+        "total": 1034
+      },
+      "same_output": {
+        "passed": 1034,
+        "total": 1034
+      },
+      "created": "2026-12-09T19:36:37Z",
+      "seconds": 1239.36,
+      "web": true,
+      "archived": false,
+      "levels": null
+    },
+    {
+      "file": "composite-luau-readable.json",
+      "sha256": "7f66e6a9ff7cd8ad9fdf0257f0d510913c0939509dbe1b270ee6dc2ef0628a67",
+      "decompiler": "composite",
+      "version": "luau",
+      "options": "encoding=base64&telemetry=false&backend=luau; Composite build luau 53262fd9d3d1",
+      "tier": "readable",
+      "hash": "a8e5ad0a8af64462",
+      "score": {
+        "passed": 1019,
+        "total": 1290
+      },
+      "private": {
+        "score": {
+          "passed": 98,
+          "total": 132
+        },
+        "key": "3d91f7ba2cd1",
+        "programs": 22
+      },
+      "totals": {
+        "pass": 1019,
+        "unusable": 6,
+        "refused": 1,
+        "mismatch": 270
+      },
+      "same_calls": {
+        "passed": 1009,
+        "total": 1019
+      },
+      "same_output": {
+        "passed": 1018,
+        "total": 1018
+      },
+      "created": "2026-12-09T20:40:22Z",
+      "seconds": 1696.56,
+      "web": true,
+      "archived": false,
+      "levels": null
+    },
+    {
+      "file": "lua-expert-obfuscated.json",
+      "sha256": "8ce04dcd9233e858b4e7e333fd4f2f2c98d593a8315dc95e3b3a89122221507d",
+      "decompiler": "lua.expert",
+      "version": null,
+      "options": null,
+      "tier": "obfuscated",
+      "hash": "0cae963ff4bf2654",
+      "score": {
+        "passed": 496,
+        "total": 697
+      },
+      "private": {
+        "score": {
+          "passed": 47,
+          "total": 77
+        },
+        "key": "3d91f7ba2cd1",
+        "programs": 22
+      },
+      "totals": {
+        "pass": 496,
+        "unusable": 563,
+        "refused": 201
+      },
+      "same_calls": {
+        "passed": 492,
+        "total": 496
+      },
+      "same_output": {
+        "passed": 486,
+        "total": 486
+      },
+      "created": "2026-12-10T02:52:06Z",
+      "seconds": 6171.58,
+      "web": true,
+      "archived": false,
+      "levels": {
+        "1": {
+          "total": 176,
+          "passed": 167
+        },
+        "3": {
+          "total": 305,
+          "passed": 178
+        },
+        "2": {
+          "total": 158,
+          "passed": 93
+        },
+        "4": {
+          "total": 58,
+          "passed": 58
+        }
+      }
+    },
+    {
+      "file": "annonya-hard-quick.json",
+      "sha256": "ef89c22a11435d90fb945c38ee4fb63e95f097a6612c17498bc7c68f4221e87c",
+      "decompiler": "annonya",
+      "version": "0.2.0-2cb8070",
+      "options": null,
+      "tier": "hard-quick",
+      "hash": "8e196537574afa26",
+      "score": {
+        "passed": 909,
+        "total": 1286
+      },
+      "private": {
+        "score": {
+          "passed": 78,
+          "total": 132
+        },
+        "key": "3d91f7ba2cd1",
+        "programs": 22
+      },
+      "totals": {
+        "pass": 909,
+        "unusable": 10,
+        "refused": 1,
+        "decompile_failed": 18,
+        "recompile_failed": 21,
+        "mismatch": 337
+      },
+      "same_calls": {
+        "passed": 896,
+        "total": 907
+      },
+      "same_output": {
+        "passed": 909,
+        "total": 909
+      },
+      "created": "2026-12-10T03:45:57Z",
+      "seconds": 1484.92,
+      "web": false,
+      "archived": false,
+      "levels": {
+        "7": {
+          "total": 428,
+          "passed": 164
+        },
+        "2": {
+          "total": 215,
+          "passed": 215
+        },
+        "4": {
+          "total": 214,
+          "passed": 214
+        },
+        "1": {
+          "total": 215,
+          "passed": 215
+        },
+        "6": {
+          "total": 214,
+          "passed": 101
+        }
+      }
+    },
+    {
+      "file": "luacid-observed.json",
+      "sha256": "165e6988b192a25a8a978b34efb221b3026592674a065b67a362b2f136966186",
+      "decompiler": "luacid",
+      "version": null,
+      "options": null,
+      "tier": "observed",
+      "hash": "db45f823b3b8c1af",
+      "score": {
+        "passed": 901,
+        "total": 1296
+      },
+      "private": {
+        "score": {
+          "passed": 88,
+          "total": 132
+        },
+        "key": "3d91f7ba2cd1",
+        "programs": 22
+      },
+      "totals": {
+        "pass": 901,
+        "refused": 8,
+        "mismatch": 387
+      },
+      "same_calls": {
+        "passed": 895,
+        "total": 901
+      },
+      "same_output": {
+        "passed": 901,
+        "total": 901
+      },
+      "created": "2026-12-09T19:43:45Z",
+      "seconds": 2646.04,
+      "web": true,
+      "archived": false,
+      "levels": null
+    },
+    {
+      "file": "annonya-typed.json",
+      "sha256": "966acefe60ef0ed2a0bc472844275ac4669cbfa9e33dc949ebdecf13643292a8",
+      "decompiler": "annonya",
+      "version": "0.2.0-2cb8070",
+      "options": null,
+      "tier": "typed",
+      "hash": "950901c54c57d639",
+      "score": {
+        "passed": 145,
+        "total": 210
+      },
+      "private": {
+        "score": {
+          "passed": 6,
+          "total": 6
+        },
+        "key": "3d91f7ba2cd1",
+        "programs": 1
+      },
+      "totals": {
+        "pass": 145,
+        "mismatch": 65
+      },
+      "same_calls": {
+        "passed": 145,
+        "total": 145
+      },
+      "same_output": {
+        "passed": 145,
+        "total": 145
+      },
+      "created": "2026-12-09T19:15:39Z",
+      "seconds": 101.48,
+      "web": false,
+      "archived": false,
+      "levels": null
+    },
+    {
+      "file": "luacid-readable.json",
+      "sha256": "c9d25bb0a274c6b2dde725b1c609a95f321d925d692d4018a1dcc1b4898a5d28",
+      "decompiler": "luacid",
+      "version": null,
+      "options": null,
+      "tier": "readable",
+      "hash": "a8e5ad0a8af64462",
+      "score": {
+        "passed": 877,
+        "total": 1290
+      },
+      "private": {
+        "score": {
+          "passed": 86,
+          "total": 132
+        },
+        "key": "3d91f7ba2cd1",
+        "programs": 22
+      },
+      "totals": {
+        "pass": 877,
+        "unusable": 6,
+        "refused": 8,
+        "mismatch": 405
+      },
+      "same_calls": {
+        "passed": 824,
+        "total": 877
+      },
+      "same_output": {
+        "passed": 877,
+        "total": 877
+      },
+      "created": "2026-12-09T20:32:02Z",
+      "seconds": 2596.69,
+      "web": true,
+      "archived": false,
+      "levels": null
+    },
+    {
+      "file": "composite-rust-readable.json",
+      "sha256": "146f40c3e323be90d21c0b0a3a6f1e7ba9ba48b5da50ffd2d57bb798403902ac",
+      "decompiler": "composite",
+      "version": "rust",
+      "options": "encoding=base64&telemetry=false&backend=rust; Composite build rust 4584ff7834b5",
+      "tier": "readable",
+      "hash": "a8e5ad0a8af64462",
+      "score": {
+        "passed": 876,
+        "total": 1290
+      },
+      "private": {
+        "score": {
+          "passed": 82,
+          "total": 132
+        },
+        "key": "3d91f7ba2cd1",
+        "programs": 22
+      },
+      "totals": {
+        "pass": 876,
+        "unusable": 6,
+        "mismatch": 414
+      },
+      "same_calls": {
+        "passed": 869,
+        "total": 876
+      },
+      "same_output": {
+        "passed": 876,
+        "total": 876
+      },
+      "created": "2026-12-09T20:57:36Z",
+      "seconds": 1021.71,
+      "web": true,
       "archived": false,
       "levels": null
     },
@@ -913,6 +2516,241 @@
       "levels": null
     },
     {
+      "file": "annonya-readable.json",
+      "sha256": "d073c219d3376915b631aa8901aace01a56270eb0d33556a6ce9c474c6b4f9ab",
+      "decompiler": "annonya",
+      "version": "0.2.0-2cb8070",
+      "options": null,
+      "tier": "readable",
+      "hash": "a8e5ad0a8af64462",
+      "score": {
+        "passed": 861,
+        "total": 1290
+      },
+      "private": {
+        "score": {
+          "passed": 93,
+          "total": 132
+        },
+        "key": "3d91f7ba2cd1",
+        "programs": 22
+      },
+      "totals": {
+        "pass": 861,
+        "unusable": 6,
+        "mismatch": 429
+      },
+      "same_calls": {
+        "passed": 846,
+        "total": 861
+      },
+      "same_output": {
+        "passed": 861,
+        "total": 861
+      },
+      "created": "2026-12-09T19:34:13Z",
+      "seconds": 1080.86,
+      "web": false,
+      "archived": false,
+      "levels": null
+    },
+    {
+      "file": "sunberry-old-core-malformed.json",
+      "sha256": "dfc5c98cde2122db1810bca360769165e6d77032a211ad4bf306ca3c985f4a01",
+      "decompiler": "sunberry-old-core",
+      "version": "0.5.7-c2e089e",
+      "options": "4 GiB address-space cap",
+      "tier": "malformed",
+      "hash": "5814475ed8bf4e5a",
+      "score": {
+        "passed": 824,
+        "total": 1260
+      },
+      "private": {
+        "score": {
+          "passed": 94,
+          "total": 132
+        },
+        "key": "3d91f7ba2cd1",
+        "programs": 22
+      },
+      "totals": {
+        "pass": 824,
+        "decompile_failed": 436
+      },
+      "same_calls": {
+        "passed": 0,
+        "total": 0
+      },
+      "same_output": null,
+      "created": "2026-12-10T03:08:27Z",
+      "seconds": 3.73,
+      "web": false,
+      "archived": false,
+      "levels": {
+        "1": {
+          "total": 210,
+          "passed": 0
+        },
+        "2": {
+          "total": 210,
+          "passed": 162
+        },
+        "3": {
+          "total": 210,
+          "passed": 88
+        },
+        "4": {
+          "total": 210,
+          "passed": 155
+        },
+        "5": {
+          "total": 210,
+          "passed": 209
+        },
+        "6": {
+          "total": 210,
+          "passed": 210
+        }
+      }
+    },
+    {
+      "file": "composite-rust-typed.json",
+      "sha256": "4518faa7667e615491658014b4f85c9b99f60e23409657a472baa09cadb9bec6",
+      "decompiler": "composite",
+      "version": "rust",
+      "options": "encoding=base64&telemetry=false&backend=rust; Composite build rust 4584ff7834b5",
+      "tier": "typed",
+      "hash": "950901c54c57d639",
+      "score": {
+        "passed": 132,
+        "total": 210
+      },
+      "private": {
+        "score": {
+          "passed": 6,
+          "total": 6
+        },
+        "key": "3d91f7ba2cd1",
+        "programs": 1
+      },
+      "totals": {
+        "pass": 132,
+        "mismatch": 78
+      },
+      "same_calls": {
+        "passed": 129,
+        "total": 132
+      },
+      "same_output": {
+        "passed": 132,
+        "total": 132
+      },
+      "created": "2026-12-09T20:11:54Z",
+      "seconds": 126.02,
+      "web": true,
+      "archived": false,
+      "levels": null
+    },
+    {
+      "file": "composite-rust-hard-quick.json",
+      "sha256": "683919179a72d80da2e4658eed751ac9c349d1af6d4feb28fa825d31237daa52",
+      "decompiler": "composite",
+      "version": "rust",
+      "options": "encoding=base64&telemetry=false&backend=rust; Composite build rust 4584ff7834b5",
+      "tier": "hard-quick",
+      "hash": "8e196537574afa26",
+      "score": {
+        "passed": 791,
+        "total": 1286
+      },
+      "private": {
+        "score": {
+          "passed": 71,
+          "total": 132
+        },
+        "key": "3d91f7ba2cd1",
+        "programs": 22
+      },
+      "totals": {
+        "pass": 791,
+        "unusable": 10,
+        "refused": 495
+      },
+      "same_calls": {
+        "passed": 788,
+        "total": 789
+      },
+      "same_output": {
+        "passed": 791,
+        "total": 791
+      },
+      "created": "2026-12-10T12:55:52Z",
+      "seconds": 1745.81,
+      "web": true,
+      "archived": false,
+      "levels": {
+        "7": {
+          "total": 428,
+          "passed": 71
+        },
+        "2": {
+          "total": 215,
+          "passed": 215
+        },
+        "4": {
+          "total": 214,
+          "passed": 214
+        },
+        "1": {
+          "total": 215,
+          "passed": 215
+        },
+        "6": {
+          "total": 214,
+          "passed": 76
+        }
+      }
+    },
+    {
+      "file": "composite-luau-typed.json",
+      "sha256": "467c7fec573d53d2fd9712fbcb59a07d82b58e43305407226bca1e4adfa39f19",
+      "decompiler": "composite",
+      "version": "luau",
+      "options": "encoding=base64&telemetry=false&backend=luau; Composite build luau 53262fd9d3d1",
+      "tier": "typed",
+      "hash": "950901c54c57d639",
+      "score": {
+        "passed": 129,
+        "total": 210
+      },
+      "private": {
+        "score": {
+          "passed": 6,
+          "total": 6
+        },
+        "key": "3d91f7ba2cd1",
+        "programs": 1
+      },
+      "totals": {
+        "pass": 129,
+        "mismatch": 81
+      },
+      "same_calls": {
+        "passed": 126,
+        "total": 129
+      },
+      "same_output": {
+        "passed": 129,
+        "total": 129
+      },
+      "created": "2026-12-09T20:09:36Z",
+      "seconds": 144.86,
+      "web": true,
+      "archived": false,
+      "levels": null
+    },
+    {
       "file": "tovek-typed.json",
       "sha256": "b469972572ec071d63c80e480fa76c7a0c2ce1421568833ee0307403d2ee0661",
       "decompiler": "tovek",
@@ -990,6 +2828,67 @@
       "levels": null
     },
     {
+      "file": "composite-luau-hard-quick.json",
+      "sha256": "22eb2cb415f9b11e268f3f5cd53daa6705cb72a15b6975b490297d00acd3dff2",
+      "decompiler": "composite",
+      "version": "luau",
+      "options": "encoding=base64&telemetry=false&backend=luau; Composite build luau 53262fd9d3d1",
+      "tier": "hard-quick",
+      "hash": "8e196537574afa26",
+      "score": {
+        "passed": 734,
+        "total": 1286
+      },
+      "private": {
+        "score": {
+          "passed": 70,
+          "total": 132
+        },
+        "key": "3d91f7ba2cd1",
+        "programs": 22
+      },
+      "totals": {
+        "pass": 734,
+        "unusable": 10,
+        "refused": 551,
+        "mismatch": 1
+      },
+      "same_calls": {
+        "passed": 730,
+        "total": 733
+      },
+      "same_output": {
+        "passed": 734,
+        "total": 734
+      },
+      "created": "2026-12-10T12:26:34Z",
+      "seconds": 2820.21,
+      "web": true,
+      "archived": false,
+      "levels": {
+        "7": {
+          "total": 428,
+          "passed": 23
+        },
+        "2": {
+          "total": 215,
+          "passed": 214
+        },
+        "4": {
+          "total": 214,
+          "passed": 211
+        },
+        "1": {
+          "total": 215,
+          "passed": 214
+        },
+        "6": {
+          "total": 214,
+          "passed": 72
+        }
+      }
+    },
+    {
       "file": "composite-rust-spoof.json",
       "sha256": "0231dbd52fd8350dea8f7bfa917770f9bb33ef06b6296fe4819259bb31e89f99",
       "decompiler": "composite",
@@ -1048,14 +2947,14 @@
     },
     {
       "file": "annonya-spoof.json",
-      "sha256": "fd1f971efd546ed385eea0e8b4be336db4d7d36303fea01ba750ae1c0bf3bf75",
+      "sha256": "0df097dc1eb3ab91799f88145e100e6e044c1a6290d02dff8a82f00db1b37c6c",
       "decompiler": "annonya",
-      "version": "0.2.0-da2374e",
+      "version": "0.2.0-2cb8070",
       "options": null,
       "tier": "spoof",
       "hash": "500f375f1f0821dc",
       "score": {
-        "passed": 707,
+        "passed": 721,
         "total": 1290
       },
       "private": {
@@ -1067,41 +2966,79 @@
         "programs": 22
       },
       "totals": {
-        "pass": 707,
+        "pass": 721,
         "unusable": 6,
         "decompile_failed": 1,
-        "mismatch": 582
+        "mismatch": 568
       },
       "same_calls": {
-        "passed": 634,
-        "total": 707
+        "passed": 646,
+        "total": 721
       },
       "same_output": {
-        "passed": 707,
-        "total": 707
+        "passed": 721,
+        "total": 721
       },
-      "created": "2026-12-08T17:47:25Z",
-      "seconds": 685.24,
+      "created": "2026-12-09T18:25:27Z",
+      "seconds": 1030.95,
       "web": false,
       "archived": false,
       "levels": {
         "4": {
           "total": 645,
-          "passed": 449
+          "passed": 459
         },
         "1": {
           "total": 215,
-          "passed": 107
+          "passed": 109
         },
         "2": {
           "total": 215,
-          "passed": 78
+          "passed": 80
         },
         "3": {
           "total": 215,
           "passed": 73
         }
       }
+    },
+    {
+      "file": "oracle-typed.json",
+      "sha256": "23da309a484fc2cb3a294cef2cc9732f2444b914531c4a0208c85dc4ec1b05d3",
+      "decompiler": "oracle",
+      "version": "v2",
+      "options": null,
+      "tier": "typed",
+      "hash": "950901c54c57d639",
+      "score": {
+        "passed": 115,
+        "total": 210
+      },
+      "private": {
+        "score": {
+          "passed": 6,
+          "total": 6
+        },
+        "key": "3d91f7ba2cd1",
+        "programs": 1
+      },
+      "totals": {
+        "pass": 115,
+        "mismatch": 95
+      },
+      "same_calls": {
+        "passed": 112,
+        "total": 115
+      },
+      "same_output": {
+        "passed": 115,
+        "total": 115
+      },
+      "created": "2026-12-09T19:15:39Z",
+      "seconds": 136.01,
+      "web": true,
+      "archived": false,
+      "levels": null
     },
     {
       "file": "lua-expert-typed.json",
@@ -1138,46 +3075,6 @@
       "created": "2026-12-08T18:33:30Z",
       "seconds": 83.31,
       "web": true,
-      "archived": false,
-      "levels": null
-    },
-    {
-      "file": "fission-observed.json",
-      "sha256": "73ec0420094aad6237797b8743c0e140010d5683a22f02c81572078fd5b0b4b8",
-      "decompiler": "fission",
-      "version": "1.0.5-beta",
-      "options": null,
-      "tier": "observed",
-      "hash": "db45f823b3b8c1af",
-      "score": {
-        "passed": 668,
-        "total": 1296
-      },
-      "private": {
-        "score": {
-          "passed": 55,
-          "total": 132
-        },
-        "key": "3d91f7ba2cd1",
-        "programs": 22
-      },
-      "totals": {
-        "pass": 668,
-        "refused": 2,
-        "recompile_failed": 170,
-        "mismatch": 456
-      },
-      "same_calls": {
-        "passed": 662,
-        "total": 668
-      },
-      "same_output": {
-        "passed": 530,
-        "total": 668
-      },
-      "created": "2026-12-08T18:17:27Z",
-      "seconds": 122.0,
-      "web": false,
       "archived": false,
       "levels": null
     },
@@ -1239,6 +3136,63 @@
       }
     },
     {
+      "file": "luarust-obfuscated.json",
+      "sha256": "88c686199b4eb4e26c585eadbceacd3cbcc9b07c177e0218c277cd07ad9dab6a",
+      "decompiler": "luarust",
+      "version": "2.11",
+      "options": null,
+      "tier": "obfuscated",
+      "hash": "0cae963ff4bf2654",
+      "score": {
+        "passed": 346,
+        "total": 697
+      },
+      "private": {
+        "score": {
+          "passed": 66,
+          "total": 77
+        },
+        "key": "3d91f7ba2cd1",
+        "programs": 22
+      },
+      "totals": {
+        "pass": 346,
+        "unusable": 563,
+        "refused": 4,
+        "decompile_failed": 347
+      },
+      "same_calls": {
+        "passed": 344,
+        "total": 346
+      },
+      "same_output": {
+        "passed": 337,
+        "total": 337
+      },
+      "created": "2026-12-10T11:03:14Z",
+      "seconds": 6126.35,
+      "web": true,
+      "archived": false,
+      "levels": {
+        "1": {
+          "total": 176,
+          "passed": 88
+        },
+        "3": {
+          "total": 305,
+          "passed": 164
+        },
+        "2": {
+          "total": 158,
+          "passed": 67
+        },
+        "4": {
+          "total": 58,
+          "passed": 27
+        }
+      }
+    },
+    {
       "file": "sunberry-old-core-matrix.json",
       "sha256": "f4e04c5cebed042c841584d93476c856c98074a4536a337977fa29c549efd1d5",
       "decompiler": "sunberry-old-core",
@@ -1275,45 +3229,6 @@
       },
       "created": "2026-12-08T19:24:52Z",
       "seconds": 68.59,
-      "web": false,
-      "archived": false,
-      "levels": null
-    },
-    {
-      "file": "annonya-readable.json",
-      "sha256": "a3de026a8d3e0bae0980257c0ea29c1a0e75235a60a48f0a614ede8d009f4c73",
-      "decompiler": "annonya",
-      "version": "0.2.0-da2374e",
-      "options": null,
-      "tier": "readable",
-      "hash": "a8e5ad0a8af64462",
-      "score": {
-        "passed": 596,
-        "total": 1290
-      },
-      "private": {
-        "score": {
-          "passed": 60,
-          "total": 132
-        },
-        "key": "3d91f7ba2cd1",
-        "programs": 22
-      },
-      "totals": {
-        "pass": 596,
-        "unusable": 6,
-        "mismatch": 694
-      },
-      "same_calls": {
-        "passed": 584,
-        "total": 596
-      },
-      "same_output": {
-        "passed": 596,
-        "total": 596
-      },
-      "created": "2026-12-08T18:50:40Z",
-      "seconds": 664.36,
       "web": false,
       "archived": false,
       "levels": null
@@ -1432,43 +3347,63 @@
       }
     },
     {
-      "file": "fission-typed.json",
-      "sha256": "e9875a98a3c5039505798ea691da74591b33ff2f5b000b50ebb1a1f6d759cee8",
-      "decompiler": "fission",
-      "version": "1.0.5-beta",
+      "file": "oracle-spoof.json",
+      "sha256": "dc3b5f2554387054fe9901307b322b26e7570cb5212f931e94e46e4e77ac0b50",
+      "decompiler": "oracle",
+      "version": "v2",
       "options": null,
-      "tier": "typed",
-      "hash": "950901c54c57d639",
+      "tier": "spoof",
+      "hash": "500f375f1f0821dc",
       "score": {
-        "passed": 92,
-        "total": 210
+        "passed": 569,
+        "total": 1290
       },
       "private": {
         "score": {
-          "passed": 6,
-          "total": 6
+          "passed": 53,
+          "total": 132
         },
         "key": "3d91f7ba2cd1",
-        "programs": 1
+        "programs": 22
       },
       "totals": {
-        "pass": 92,
-        "recompile_failed": 6,
-        "mismatch": 112
+        "pass": 569,
+        "unusable": 6,
+        "refused": 2,
+        "decompile_failed": 261,
+        "recompile_failed": 4,
+        "mismatch": 454
       },
       "same_calls": {
-        "passed": 89,
-        "total": 92
+        "passed": 532,
+        "total": 569
       },
       "same_output": {
-        "passed": 64,
-        "total": 92
+        "passed": 569,
+        "total": 569
       },
-      "created": "2026-12-08T18:32:20Z",
-      "seconds": 6.8,
-      "web": false,
+      "created": "2026-12-09T18:25:42Z",
+      "seconds": 1065.67,
+      "web": true,
       "archived": false,
-      "levels": null
+      "levels": {
+        "4": {
+          "total": 645,
+          "passed": 327
+        },
+        "1": {
+          "total": 215,
+          "passed": 104
+        },
+        "2": {
+          "total": 215,
+          "passed": 75
+        },
+        "3": {
+          "total": 215,
+          "passed": 63
+        }
+      }
     },
     {
       "file": "luacid-spoof.json",
@@ -1625,47 +3560,6 @@
       "levels": null
     },
     {
-      "file": "fission-readable.json",
-      "sha256": "cacc11cc01ddce87400ca98bca967a29003ceddd5ad59fa970198b6162d0a304",
-      "decompiler": "fission",
-      "version": "1.0.5-beta",
-      "options": null,
-      "tier": "readable",
-      "hash": "a8e5ad0a8af64462",
-      "score": {
-        "passed": 502,
-        "total": 1290
-      },
-      "private": {
-        "score": {
-          "passed": 39,
-          "total": 132
-        },
-        "key": "3d91f7ba2cd1",
-        "programs": 22
-      },
-      "totals": {
-        "pass": 502,
-        "unusable": 6,
-        "refused": 2,
-        "recompile_failed": 168,
-        "mismatch": 618
-      },
-      "same_calls": {
-        "passed": 496,
-        "total": 502
-      },
-      "same_output": {
-        "passed": 396,
-        "total": 502
-      },
-      "created": "2026-12-08T18:39:25Z",
-      "seconds": 93.15,
-      "web": false,
-      "archived": false,
-      "levels": null
-    },
-    {
       "file": "sunberry-old-core-observed.json",
       "sha256": "c1e88c06064501f05bd269a77515e1fca87ad81e036fc5bbf6bb7befcfe3ab82",
       "decompiler": "sunberry-old-core",
@@ -1704,6 +3598,67 @@
       "web": false,
       "archived": false,
       "levels": null
+    },
+    {
+      "file": "sunberry-hard-quick.json",
+      "sha256": "e67f42233db85bbf202f1620ae71a452bf7599ae8cbdd67f3abae259ab0753f6",
+      "decompiler": "sunberry",
+      "version": "0.5.7-c2e089e",
+      "options": null,
+      "tier": "hard-quick",
+      "hash": "8e196537574afa26",
+      "score": {
+        "passed": 481,
+        "total": 1286
+      },
+      "private": {
+        "score": {
+          "passed": 45,
+          "total": 132
+        },
+        "key": "3d91f7ba2cd1",
+        "programs": 22
+      },
+      "totals": {
+        "pass": 481,
+        "unusable": 10,
+        "refused": 803,
+        "mismatch": 2
+      },
+      "same_calls": {
+        "passed": 477,
+        "total": 481
+      },
+      "same_output": {
+        "passed": 481,
+        "total": 481
+      },
+      "created": "2026-12-10T03:19:03Z",
+      "seconds": 319.96,
+      "web": false,
+      "archived": false,
+      "levels": {
+        "7": {
+          "total": 428,
+          "passed": 2
+        },
+        "2": {
+          "total": 215,
+          "passed": 207
+        },
+        "4": {
+          "total": 214,
+          "passed": 49
+        },
+        "1": {
+          "total": 215,
+          "passed": 214
+        },
+        "6": {
+          "total": 214,
+          "passed": 9
+        }
+      }
     },
     {
       "file": "sunberry-old-core-typed.json",
@@ -1745,60 +3700,127 @@
       "levels": null
     },
     {
-      "file": "fission-spoof.json",
-      "sha256": "23645ba2812f39086f4ecabb47017e60e2c90877a8aa3da57b092885b6b9d9f0",
-      "decompiler": "fission",
-      "version": "1.0.5-beta",
+      "file": "luacid-hard-quick.json",
+      "sha256": "7bd8b9e573f9aa612a6bdc467c096009ed8ce750878313a989d960b663d06b97",
+      "decompiler": "luacid",
+      "version": null,
       "options": null,
-      "tier": "spoof",
-      "hash": "500f375f1f0821dc",
+      "tier": "hard-quick",
+      "hash": "8e196537574afa26",
       "score": {
-        "passed": 414,
-        "total": 1290
+        "passed": 424,
+        "total": 1286
       },
       "private": {
         "score": {
-          "passed": 33,
+          "passed": 43,
           "total": 132
         },
         "key": "3d91f7ba2cd1",
         "programs": 22
       },
       "totals": {
-        "pass": 414,
-        "unusable": 6,
-        "refused": 2,
-        "recompile_failed": 168,
-        "mismatch": 706
+        "pass": 424,
+        "unusable": 10,
+        "refused": 661,
+        "recompile_failed": 171,
+        "mismatch": 30
       },
       "same_calls": {
-        "passed": 410,
-        "total": 414
+        "passed": 391,
+        "total": 424
       },
       "same_output": {
-        "passed": 340,
-        "total": 414
+        "passed": 424,
+        "total": 424
       },
-      "created": "2026-12-08T17:35:50Z",
-      "seconds": 106.54,
-      "web": false,
+      "created": "2026-12-09T23:38:36Z",
+      "seconds": 2017.85,
+      "web": true,
       "archived": false,
       "levels": {
-        "4": {
-          "total": 645,
-          "passed": 199
-        },
-        "1": {
-          "total": 215,
-          "passed": 97
+        "7": {
+          "total": 428,
+          "passed": 5
         },
         "2": {
           "total": 215,
-          "passed": 62
+          "passed": 203
         },
-        "3": {
+        "4": {
+          "total": 214,
+          "passed": 1
+        },
+        "1": {
           "total": 215,
-          "passed": 56
+          "passed": 214
+        },
+        "6": {
+          "total": 214,
+          "passed": 1
+        }
+      }
+    },
+    {
+      "file": "oracle-hard-quick.json",
+      "sha256": "0b9482568fc35f91054e455c27cc5cb2b8d6a2ecfa5363fa30498a6d61ef12fd",
+      "decompiler": "oracle",
+      "version": "v2",
+      "options": null,
+      "tier": "hard-quick",
+      "hash": "8e196537574afa26",
+      "score": {
+        "passed": 419,
+        "total": 1286
+      },
+      "private": {
+        "score": {
+          "passed": 42,
+          "total": 132
+        },
+        "key": "3d91f7ba2cd1",
+        "programs": 22
+      },
+      "totals": {
+        "pass": 419,
+        "unusable": 10,
+        "refused": 101,
+        "decompile_failed": 608,
+        "recompile_failed": 97,
+        "mismatch": 61
+      },
+      "same_calls": {
+        "passed": 414,
+        "total": 419
+      },
+      "same_output": {
+        "passed": 419,
+        "total": 419
+      },
+      "created": "2026-12-09T23:50:29Z",
+      "seconds": 5836.94,
+      "web": true,
+      "archived": false,
+      "levels": {
+        "7": {
+          "total": 428,
+          "passed": 2
+        },
+        "2": {
+          "total": 215,
+          "passed": 205
+        },
+        "4": {
+          "total": 214,
+          "passed": 0
+        },
+        "1": {
+          "total": 215,
+          "passed": 211
+        },
+        "6": {
+          "total": 214,
+          "passed": 1
         }
       }
     },
@@ -1960,40 +3982,40 @@
       }
     },
     {
-      "file": "annonya-typed.json",
-      "sha256": "719e6d19fa838c96e764b7fb7d9da423a341c184e3608aa761c6835c8ff10c36",
-      "decompiler": "annonya",
-      "version": "0.2.0-da2374e",
+      "file": "luacid-typed.json",
+      "sha256": "d7659f08e75b02ce2ea853d9b7e50c79012d28cd3bded9294ad5f59c3c48cfb3",
+      "decompiler": "luacid",
+      "version": null,
       "options": null,
       "tier": "typed",
       "hash": "950901c54c57d639",
       "score": {
-        "passed": 52,
+        "passed": 46,
         "total": 210
       },
       "private": {
         "score": {
-          "passed": 6,
+          "passed": 4,
           "total": 6
         },
         "key": "3d91f7ba2cd1",
         "programs": 1
       },
       "totals": {
-        "pass": 52,
-        "mismatch": 158
+        "pass": 46,
+        "mismatch": 164
       },
       "same_calls": {
-        "passed": 52,
-        "total": 52
+        "passed": 46,
+        "total": 46
       },
       "same_output": {
-        "passed": 52,
-        "total": 52
+        "passed": 46,
+        "total": 46
       },
-      "created": "2026-12-08T18:33:24Z",
-      "seconds": 54.66,
-      "web": false,
+      "created": "2026-12-09T19:48:34Z",
+      "seconds": 279.17,
+      "web": true,
       "archived": false,
       "levels": null
     },
@@ -2055,6 +4077,501 @@
         "6": {
           "total": 214,
           "passed": 1
+        }
+      }
+    },
+    {
+      "file": "tovek-hard-quick.json",
+      "sha256": "1134752734e6ddbd677424479d09f87b4b492db30ef7b0a75f28593807b3a518",
+      "decompiler": "tovek",
+      "version": "2.7",
+      "options": null,
+      "tier": "hard-quick",
+      "hash": "8e196537574afa26",
+      "score": {
+        "passed": 188,
+        "total": 1286
+      },
+      "private": {
+        "score": {
+          "passed": 18,
+          "total": 132
+        },
+        "key": "3d91f7ba2cd1",
+        "programs": 22
+      },
+      "totals": {
+        "pass": 188,
+        "unusable": 10,
+        "refused": 1096,
+        "decompile_failed": 1,
+        "mismatch": 1
+      },
+      "same_calls": {
+        "passed": 188,
+        "total": 188
+      },
+      "same_output": {
+        "passed": 188,
+        "total": 188
+      },
+      "created": "2026-12-10T03:20:43Z",
+      "seconds": 49.99,
+      "web": false,
+      "archived": false,
+      "levels": {
+        "7": {
+          "total": 428,
+          "passed": 2
+        },
+        "2": {
+          "total": 215,
+          "passed": 14
+        },
+        "4": {
+          "total": 214,
+          "passed": 1
+        },
+        "1": {
+          "total": 215,
+          "passed": 170
+        },
+        "6": {
+          "total": 214,
+          "passed": 1
+        }
+      }
+    },
+    {
+      "file": "lua-expert-hard-full.json",
+      "sha256": "b0038b18a654c04ecbb381e215868b41bd9b2c7730e3476eead14ba2ea6062ea",
+      "decompiler": "lua.expert",
+      "version": null,
+      "options": null,
+      "tier": "hard-full",
+      "hash": "bb9d483c8cb3e9f5",
+      "score": {
+        "passed": 1846,
+        "total": 12682
+      },
+      "private": {
+        "score": {
+          "passed": 300,
+          "total": 2412
+        },
+        "key": "3d91f7ba2cd1",
+        "programs": 402
+      },
+      "totals": {
+        "pass": 1846,
+        "unusable": 14,
+        "refused": 10835,
+        "mismatch": 1
+      },
+      "same_calls": {
+        "passed": 1825,
+        "total": 1846
+      },
+      "same_output": null,
+      "created": "2026-12-09T21:42:10Z",
+      "seconds": 3638.06,
+      "web": true,
+      "archived": false,
+      "levels": {
+        "7": {
+          "total": 4226,
+          "passed": 4
+        },
+        "2": {
+          "total": 2115,
+          "passed": 77
+        },
+        "4": {
+          "total": 2113,
+          "passed": 5
+        },
+        "1": {
+          "total": 2115,
+          "passed": 1756
+        },
+        "6": {
+          "total": 2113,
+          "passed": 4
+        }
+      }
+    },
+    {
+      "file": "sunberry-old-core-hard-quick.json",
+      "sha256": "5e9807cc4100ac56f69a866410516a84fb86ea85f9eba1af7e6b5829cd31d296",
+      "decompiler": "sunberry-old-core",
+      "version": "0.5.7-c2e089e",
+      "options": "4 GiB address-space cap",
+      "tier": "hard-quick",
+      "hash": "8e196537574afa26",
+      "score": {
+        "passed": 50,
+        "total": 1286
+      },
+      "private": {
+        "score": {
+          "passed": 1,
+          "total": 132
+        },
+        "key": "3d91f7ba2cd1",
+        "programs": 22
+      },
+      "totals": {
+        "pass": 50,
+        "unusable": 10,
+        "decompile_failed": 2,
+        "recompile_failed": 4,
+        "mismatch": 1230
+      },
+      "same_calls": {
+        "passed": 50,
+        "total": 50
+      },
+      "same_output": {
+        "passed": 50,
+        "total": 50
+      },
+      "created": "2026-12-10T03:19:43Z",
+      "seconds": 30.19,
+      "web": false,
+      "archived": false,
+      "levels": {
+        "7": {
+          "total": 428,
+          "passed": 1
+        },
+        "2": {
+          "total": 215,
+          "passed": 13
+        },
+        "4": {
+          "total": 214,
+          "passed": 1
+        },
+        "1": {
+          "total": 215,
+          "passed": 34
+        },
+        "6": {
+          "total": 214,
+          "passed": 1
+        }
+      }
+    },
+    {
+      "file": "fission-spoof.json",
+      "sha256": "9a8b003d3fa16f73bf11e675c124f66662272a4795168c842e9037c19308c687",
+      "decompiler": "fission",
+      "version": "1.0.7-beta",
+      "options": null,
+      "tier": "spoof",
+      "hash": "500f375f1f0821dc",
+      "score": {
+        "passed": 22,
+        "total": 1290
+      },
+      "private": {
+        "score": {
+          "passed": 0,
+          "total": 132
+        },
+        "key": "3d91f7ba2cd1",
+        "programs": 22
+      },
+      "totals": {
+        "pass": 22,
+        "unusable": 6,
+        "refused": 1251,
+        "mismatch": 17
+      },
+      "same_calls": {
+        "passed": 22,
+        "total": 22
+      },
+      "same_output": {
+        "passed": 19,
+        "total": 21
+      },
+      "created": "2026-12-09T18:08:06Z",
+      "seconds": 15.96,
+      "web": false,
+      "archived": false,
+      "levels": {
+        "4": {
+          "total": 645,
+          "passed": 12
+        },
+        "1": {
+          "total": 215,
+          "passed": 6
+        },
+        "2": {
+          "total": 215,
+          "passed": 2
+        },
+        "3": {
+          "total": 215,
+          "passed": 2
+        }
+      }
+    },
+    {
+      "file": "fission-hard-quick.json",
+      "sha256": "4d57e3e10faaa55abc9ac4325c0bb9eacd6a8bc324cda701dc5c510e6d5eb5d5",
+      "decompiler": "fission",
+      "version": "1.0.7-beta",
+      "options": null,
+      "tier": "hard-quick",
+      "hash": "8e196537574afa26",
+      "score": {
+        "passed": 0,
+        "total": 1286
+      },
+      "private": {
+        "score": {
+          "passed": 0,
+          "total": 132
+        },
+        "key": "3d91f7ba2cd1",
+        "programs": 22
+      },
+      "totals": {
+        "unusable": 10,
+        "refused": 1286
+      },
+      "same_calls": {
+        "passed": 0,
+        "total": 0
+      },
+      "same_output": {
+        "passed": 0,
+        "total": 0
+      },
+      "created": "2026-12-10T03:21:03Z",
+      "seconds": 11.97,
+      "web": false,
+      "archived": false,
+      "levels": {
+        "7": {
+          "total": 428,
+          "passed": 0
+        },
+        "2": {
+          "total": 215,
+          "passed": 0
+        },
+        "4": {
+          "total": 214,
+          "passed": 0
+        },
+        "1": {
+          "total": 215,
+          "passed": 0
+        },
+        "6": {
+          "total": 214,
+          "passed": 0
+        }
+      }
+    },
+    {
+      "file": "fission-matrix.json",
+      "sha256": "3a930918ce64840357bddacb2da945373095d700048e076130f10e4519162931",
+      "decompiler": "fission",
+      "version": "1.0.7-beta",
+      "options": null,
+      "tier": "matrix",
+      "hash": "05d2c8774cd2c643",
+      "score": {
+        "passed": 0,
+        "total": 1010
+      },
+      "private": {
+        "score": {
+          "passed": 0,
+          "total": 104
+        },
+        "key": "3d91f7ba2cd1",
+        "programs": 22
+      },
+      "totals": {
+        "unusable": 280,
+        "refused": 1010
+      },
+      "same_calls": {
+        "passed": 0,
+        "total": 0
+      },
+      "same_output": {
+        "passed": 0,
+        "total": 0
+      },
+      "created": "2026-12-09T21:42:23Z",
+      "seconds": 5.8,
+      "web": false,
+      "archived": false,
+      "levels": null
+    },
+    {
+      "file": "fission-observed.json",
+      "sha256": "e530c4631835f4a020c85ef6aea684eabfa64551c3c9c65c7ca3631d41142b2a",
+      "decompiler": "fission",
+      "version": "1.0.7-beta",
+      "options": null,
+      "tier": "observed",
+      "hash": "db45f823b3b8c1af",
+      "score": {
+        "passed": 0,
+        "total": 1296
+      },
+      "private": {
+        "score": {
+          "passed": 0,
+          "total": 132
+        },
+        "key": "3d91f7ba2cd1",
+        "programs": 22
+      },
+      "totals": {
+        "refused": 1296
+      },
+      "same_calls": {
+        "passed": 0,
+        "total": 0
+      },
+      "same_output": {
+        "passed": 0,
+        "total": 0
+      },
+      "created": "2026-12-09T18:49:50Z",
+      "seconds": 10.2,
+      "web": false,
+      "archived": false,
+      "levels": null
+    },
+    {
+      "file": "fission-readable.json",
+      "sha256": "871185abb6cf4d2872aa2094361b4ea94468ae049d10688e11d57fa7f607df70",
+      "decompiler": "fission",
+      "version": "1.0.7-beta",
+      "options": null,
+      "tier": "readable",
+      "hash": "a8e5ad0a8af64462",
+      "score": {
+        "passed": 0,
+        "total": 1290
+      },
+      "private": {
+        "score": {
+          "passed": 0,
+          "total": 132
+        },
+        "key": "3d91f7ba2cd1",
+        "programs": 22
+      },
+      "totals": {
+        "unusable": 6,
+        "refused": 1290
+      },
+      "same_calls": {
+        "passed": 0,
+        "total": 0
+      },
+      "same_output": {
+        "passed": 0,
+        "total": 0
+      },
+      "created": "2026-12-09T19:16:02Z",
+      "seconds": 10.54,
+      "web": false,
+      "archived": false,
+      "levels": null
+    },
+    {
+      "file": "fission-typed.json",
+      "sha256": "360784f9db39f9190de516e763d27b6cce6f95659428297f85c3c748bee265b4",
+      "decompiler": "fission",
+      "version": "1.0.7-beta",
+      "options": null,
+      "tier": "typed",
+      "hash": "950901c54c57d639",
+      "score": {
+        "passed": 0,
+        "total": 210
+      },
+      "private": {
+        "score": {
+          "passed": 0,
+          "total": 6
+        },
+        "key": "3d91f7ba2cd1",
+        "programs": 1
+      },
+      "totals": {
+        "refused": 210
+      },
+      "same_calls": {
+        "passed": 0,
+        "total": 0
+      },
+      "same_output": {
+        "passed": 0,
+        "total": 0
+      },
+      "created": "2026-12-09T19:13:49Z",
+      "seconds": 1.7,
+      "web": false,
+      "archived": false,
+      "levels": null
+    },
+    {
+      "file": "lua-expert-nightmare.json",
+      "sha256": "2ae8ae1efab206a5f29aed2ff5bf1b8c494d2ef6bd7bf67fa9012e74d93723e1",
+      "decompiler": "lua.expert",
+      "version": null,
+      "options": null,
+      "tier": "nightmare",
+      "hash": "7839f565a523728e",
+      "score": {
+        "passed": 0,
+        "total": 697
+      },
+      "private": {
+        "score": {
+          "passed": 0,
+          "total": 77
+        },
+        "key": "3d91f7ba2cd1",
+        "programs": 22
+      },
+      "totals": {
+        "unusable": 563,
+        "refused": 697
+      },
+      "same_calls": {
+        "passed": 0,
+        "total": 0
+      },
+      "same_output": {
+        "passed": 0,
+        "total": 0
+      },
+      "created": "2026-12-10T12:07:36Z",
+      "seconds": 2803.65,
+      "web": true,
+      "archived": false,
+      "levels": {
+        "7": {
+          "total": 357,
+          "passed": 0
+        },
+        "6": {
+          "total": 340,
+          "passed": 0
         }
       }
     },
@@ -13633,6 +16150,95 @@
     }
   ],
   "suites": {
+    "8e196537574afa26": {
+      "name": "rosetta-7",
+      "tier": "hard-quick",
+      "profiles": 6,
+      "sections": {
+        "cases": {
+          "count": 67,
+          "names": "5a47fc94c79083fb3ca68e9e8692be689f2fc72e1ffb7172c53e011d12b8fda1"
+        },
+        "limits": {
+          "count": 6,
+          "names": "3a41096b094d9f8169f1f18168b0a5b286182030e45daaec7c5910f491537e79"
+        },
+        "libraries": {
+          "count": 16,
+          "names": "fe1f0b3cc2f9a924fd718e3d0f4d60482ee4f4c28de877a8726c6e357dee2e70"
+        },
+        "generated": {
+          "count": 50,
+          "names": "505b401eaace217e0339b96fbed72880124037381d08513191f08752cd699a79"
+        },
+        "gauntlet": {
+          "count": 27,
+          "names": "ab337eee4140ec7e3c103af67c974c08a8181ffaee50fe22970daaa46598f614"
+        },
+        "mutants": {
+          "count": 50,
+          "names": "cbbc2c43650e482811377bb1bb6213a1c7ebafe31327a3e0c512b6e0b458daa6"
+        }
+      }
+    },
+    "5814475ed8bf4e5a": {
+      "name": "rosetta-7",
+      "tier": "malformed",
+      "profiles": 6,
+      "sections": {
+        "cases": {
+          "count": 67,
+          "names": "5a47fc94c79083fb3ca68e9e8692be689f2fc72e1ffb7172c53e011d12b8fda1"
+        },
+        "libraries": {
+          "count": 16,
+          "names": "fe1f0b3cc2f9a924fd718e3d0f4d60482ee4f4c28de877a8726c6e357dee2e70"
+        },
+        "generated": {
+          "count": 50,
+          "names": "505b401eaace217e0339b96fbed72880124037381d08513191f08752cd699a79"
+        },
+        "gauntlet": {
+          "count": 27,
+          "names": "ab337eee4140ec7e3c103af67c974c08a8181ffaee50fe22970daaa46598f614"
+        },
+        "mutants": {
+          "count": 50,
+          "names": "cbbc2c43650e482811377bb1bb6213a1c7ebafe31327a3e0c512b6e0b458daa6"
+        }
+      }
+    },
+    "05d2c8774cd2c643": {
+      "name": "rosetta-7",
+      "tier": "matrix",
+      "profiles": 6,
+      "sections": {
+        "cases": {
+          "count": 66,
+          "names": "05b95f409afdecace3af9df2347bd37fc80206872d9667d864f8ba0d356092fa"
+        },
+        "limits": {
+          "count": 6,
+          "names": "3a41096b094d9f8169f1f18168b0a5b286182030e45daaec7c5910f491537e79"
+        },
+        "libraries": {
+          "count": 16,
+          "names": "fe1f0b3cc2f9a924fd718e3d0f4d60482ee4f4c28de877a8726c6e357dee2e70"
+        },
+        "generated": {
+          "count": 50,
+          "names": "505b401eaace217e0339b96fbed72880124037381d08513191f08752cd699a79"
+        },
+        "gauntlet": {
+          "count": 27,
+          "names": "ab337eee4140ec7e3c103af67c974c08a8181ffaee50fe22970daaa46598f614"
+        },
+        "mutants": {
+          "count": 50,
+          "names": "cbbc2c43650e482811377bb1bb6213a1c7ebafe31327a3e0c512b6e0b458daa6"
+        }
+      }
+    },
     "db45f823b3b8c1af": {
       "name": "rosetta-7",
       "tier": "observed",
@@ -13772,9 +16378,9 @@
         }
       }
     },
-    "8e196537574afa26": {
+    "20ddfc6be2a18ccb": {
       "name": "rosetta-7",
-      "tier": "hard-quick",
+      "tier": "full",
       "profiles": 6,
       "sections": {
         "cases": {
@@ -13784,6 +16390,64 @@
         "limits": {
           "count": 6,
           "names": "3a41096b094d9f8169f1f18168b0a5b286182030e45daaec7c5910f491537e79"
+        },
+        "libraries": {
+          "count": 16,
+          "names": "fe1f0b3cc2f9a924fd718e3d0f4d60482ee4f4c28de877a8726c6e357dee2e70"
+        },
+        "generated": {
+          "count": 1000,
+          "names": "a82ef3b3c005ee4c20abc4b24cc4e24560f61c697c11968b28d96500a7d55ca8"
+        },
+        "gauntlet": {
+          "count": 27,
+          "names": "ab337eee4140ec7e3c103af67c974c08a8181ffaee50fe22970daaa46598f614"
+        },
+        "mutants": {
+          "count": 1000,
+          "names": "75f1b60ca7dde4c61d897de64bf319dcd0704e1ceb34d064b3ec68e67a28c579"
+        }
+      }
+    },
+    "bb9d483c8cb3e9f5": {
+      "name": "rosetta-7",
+      "tier": "hard-full",
+      "profiles": 6,
+      "sections": {
+        "cases": {
+          "count": 67,
+          "names": "5a47fc94c79083fb3ca68e9e8692be689f2fc72e1ffb7172c53e011d12b8fda1"
+        },
+        "limits": {
+          "count": 6,
+          "names": "3a41096b094d9f8169f1f18168b0a5b286182030e45daaec7c5910f491537e79"
+        },
+        "libraries": {
+          "count": 16,
+          "names": "fe1f0b3cc2f9a924fd718e3d0f4d60482ee4f4c28de877a8726c6e357dee2e70"
+        },
+        "generated": {
+          "count": 1000,
+          "names": "a82ef3b3c005ee4c20abc4b24cc4e24560f61c697c11968b28d96500a7d55ca8"
+        },
+        "gauntlet": {
+          "count": 27,
+          "names": "ab337eee4140ec7e3c103af67c974c08a8181ffaee50fe22970daaa46598f614"
+        },
+        "mutants": {
+          "count": 1000,
+          "names": "75f1b60ca7dde4c61d897de64bf319dcd0704e1ceb34d064b3ec68e67a28c579"
+        }
+      }
+    },
+    "7839f565a523728e": {
+      "name": "rosetta-7",
+      "tier": "nightmare",
+      "profiles": 6,
+      "sections": {
+        "cases": {
+          "count": 67,
+          "names": "5a47fc94c79083fb3ca68e9e8692be689f2fc72e1ffb7172c53e011d12b8fda1"
         },
         "libraries": {
           "count": 16,
@@ -13803,45 +16467,14 @@
         }
       }
     },
-    "5814475ed8bf4e5a": {
+    "0cae963ff4bf2654": {
       "name": "rosetta-7",
-      "tier": "malformed",
+      "tier": "obfuscated",
       "profiles": 6,
       "sections": {
         "cases": {
           "count": 67,
           "names": "5a47fc94c79083fb3ca68e9e8692be689f2fc72e1ffb7172c53e011d12b8fda1"
-        },
-        "libraries": {
-          "count": 16,
-          "names": "fe1f0b3cc2f9a924fd718e3d0f4d60482ee4f4c28de877a8726c6e357dee2e70"
-        },
-        "generated": {
-          "count": 50,
-          "names": "505b401eaace217e0339b96fbed72880124037381d08513191f08752cd699a79"
-        },
-        "gauntlet": {
-          "count": 27,
-          "names": "ab337eee4140ec7e3c103af67c974c08a8181ffaee50fe22970daaa46598f614"
-        },
-        "mutants": {
-          "count": 50,
-          "names": "cbbc2c43650e482811377bb1bb6213a1c7ebafe31327a3e0c512b6e0b458daa6"
-        }
-      }
-    },
-    "05d2c8774cd2c643": {
-      "name": "rosetta-7",
-      "tier": "matrix",
-      "profiles": 6,
-      "sections": {
-        "cases": {
-          "count": 66,
-          "names": "05b95f409afdecace3af9df2347bd37fc80206872d9667d864f8ba0d356092fa"
-        },
-        "limits": {
-          "count": 6,
-          "names": "3a41096b094d9f8169f1f18168b0a5b286182030e45daaec7c5910f491537e79"
         },
         "libraries": {
           "count": 16,
