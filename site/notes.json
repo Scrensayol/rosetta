@@ -19,6 +19,10 @@
 			"decompiler": "sunberry-old-core"
 		},
 		{
+			"text": "Fission ran as 1.0.8-beta. 1.0.7-beta's local server kept segfaulting partway through the spoof tier, so those runs were thrown out and redone.",
+			"decompiler": "fission"
+		},
+		{
 			"text": "Composite ran as build luau 53262fd9d3d1 / rust 4584ff7834b5.",
 			"decompiler": "composite"
 		},

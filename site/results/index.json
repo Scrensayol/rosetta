@@ -235,6 +235,46 @@
       "levels": null
     },
     {
+      "file": "fission-quick.json",
+      "sha256": "55b357ad3163b9a738f851099300fd520d65632109701419b58e4030c74cdf76",
+      "decompiler": "fission",
+      "version": "1.0.8-beta",
+      "options": null,
+      "tier": "quick",
+      "hash": "c254516f31c18284",
+      "score": {
+        "passed": 1243,
+        "total": 1290
+      },
+      "private": {
+        "score": {
+          "passed": 119,
+          "total": 132
+        },
+        "key": "3d91f7ba2cd1",
+        "programs": 22
+      },
+      "totals": {
+        "pass": 1243,
+        "unusable": 6,
+        "recompile_failed": 2,
+        "mismatch": 45
+      },
+      "same_calls": {
+        "passed": 1194,
+        "total": 1243
+      },
+      "same_output": {
+        "passed": 667,
+        "total": 1243
+      },
+      "created": "2026-12-10T18:28:19Z",
+      "seconds": 66.2,
+      "web": false,
+      "archived": false,
+      "levels": null
+    },
+    {
       "file": "lua-expert-quick.json",
       "sha256": "3bc851716c5d48d75b2b969ac6afc50b12ac57ffa36dcafdb250943b51f96325",
       "decompiler": "lua.expert",
@@ -1746,6 +1786,45 @@
       "levels": null
     },
     {
+      "file": "fission-observed.json",
+      "sha256": "3dd21473c09717548bea331b7a35ac8c3519167288241d2bcd2e5224d78aa064",
+      "decompiler": "fission",
+      "version": "1.0.8-beta",
+      "options": null,
+      "tier": "observed",
+      "hash": "db45f823b3b8c1af",
+      "score": {
+        "passed": 1162,
+        "total": 1296
+      },
+      "private": {
+        "score": {
+          "passed": 109,
+          "total": 132
+        },
+        "key": "3d91f7ba2cd1",
+        "programs": 22
+      },
+      "totals": {
+        "pass": 1162,
+        "recompile_failed": 3,
+        "mismatch": 131
+      },
+      "same_calls": {
+        "passed": 1150,
+        "total": 1162
+      },
+      "same_output": {
+        "passed": 637,
+        "total": 1162
+      },
+      "created": "2026-12-10T18:29:33Z",
+      "seconds": 65.76,
+      "web": false,
+      "archived": false,
+      "levels": null
+    },
+    {
       "file": "luarust-typed.json",
       "sha256": "e50ad970b65d7c6a4ff25dd53198a00b331f42bde9576f8373189537b0827132",
       "decompiler": "luarust",
@@ -2058,6 +2137,44 @@
       "created": "2026-12-09T20:40:22Z",
       "seconds": 1696.56,
       "web": true,
+      "archived": false,
+      "levels": null
+    },
+    {
+      "file": "fission-typed.json",
+      "sha256": "6eb4ee6fd5c6f3bdd0adf2f12e08a3255de7124bc621bdcb1edc50a2b744b50a",
+      "decompiler": "fission",
+      "version": "1.0.8-beta",
+      "options": null,
+      "tier": "typed",
+      "hash": "950901c54c57d639",
+      "score": {
+        "passed": 159,
+        "total": 210
+      },
+      "private": {
+        "score": {
+          "passed": 6,
+          "total": 6
+        },
+        "key": "3d91f7ba2cd1",
+        "programs": 1
+      },
+      "totals": {
+        "pass": 159,
+        "mismatch": 51
+      },
+      "same_calls": {
+        "passed": 158,
+        "total": 159
+      },
+      "same_output": {
+        "passed": 128,
+        "total": 159
+      },
+      "created": "2026-12-10T18:29:46Z",
+      "seconds": 4.64,
+      "web": false,
       "archived": false,
       "levels": null
     },
@@ -2552,6 +2669,46 @@
       "created": "2026-12-09T20:11:54Z",
       "seconds": 126.02,
       "web": true,
+      "archived": false,
+      "levels": null
+    },
+    {
+      "file": "fission-readable.json",
+      "sha256": "dd6e4e22afcad4c1dffd7a38fef7866dcceeb99ad0257ec2093898cfa2db348f",
+      "decompiler": "fission",
+      "version": "1.0.8-beta",
+      "options": null,
+      "tier": "readable",
+      "hash": "a8e5ad0a8af64462",
+      "score": {
+        "passed": 799,
+        "total": 1290
+      },
+      "private": {
+        "score": {
+          "passed": 71,
+          "total": 132
+        },
+        "key": "3d91f7ba2cd1",
+        "programs": 22
+      },
+      "totals": {
+        "pass": 799,
+        "unusable": 6,
+        "recompile_failed": 2,
+        "mismatch": 489
+      },
+      "same_calls": {
+        "passed": 771,
+        "total": 799
+      },
+      "same_output": {
+        "passed": 505,
+        "total": 799
+      },
+      "created": "2026-12-10T18:30:52Z",
+      "seconds": 56.86,
+      "web": false,
       "archived": false,
       "levels": null
     },
@@ -3603,6 +3760,66 @@
       "levels": null
     },
     {
+      "file": "luacid-hard-full.json",
+      "sha256": "d8192c40811214d34b30f0e439d2829257d4f1f86c411a9c5932489045da6b05",
+      "decompiler": "luacid",
+      "version": null,
+      "options": null,
+      "tier": "hard-full",
+      "hash": "bb9d483c8cb3e9f5",
+      "score": {
+        "passed": 4204,
+        "total": 12682
+      },
+      "private": {
+        "score": {
+          "passed": 763,
+          "total": 2412
+        },
+        "key": "3d91f7ba2cd1",
+        "programs": 402
+      },
+      "totals": {
+        "pass": 4204,
+        "unusable": 14,
+        "refused": 5863,
+        "decompile_failed": 2,
+        "recompile_failed": 2352,
+        "mismatch": 261
+      },
+      "same_calls": {
+        "passed": 3959,
+        "total": 4204
+      },
+      "same_output": null,
+      "created": "2026-12-10T22:57:11Z",
+      "seconds": 16237.32,
+      "web": true,
+      "archived": false,
+      "levels": {
+        "7": {
+          "total": 4226,
+          "passed": 21
+        },
+        "2": {
+          "total": 2115,
+          "passed": 2043
+        },
+        "4": {
+          "total": 2113,
+          "passed": 19
+        },
+        "1": {
+          "total": 2115,
+          "passed": 2109
+        },
+        "6": {
+          "total": 2113,
+          "passed": 12
+        }
+      }
+    },
+    {
       "file": "luacid-hard-quick.json",
       "sha256": "7bd8b9e573f9aa612a6bdc467c096009ed8ce750878313a989d960b663d06b97",
       "decompiler": "luacid",
@@ -3782,6 +3999,63 @@
         "3": {
           "total": 215,
           "passed": 54
+        }
+      }
+    },
+    {
+      "file": "fission-spoof.json",
+      "sha256": "3115cb41d428b4d8dfadab92583bfc78591283411c100e53582edc4f85fd6c4b",
+      "decompiler": "fission",
+      "version": "1.0.8-beta",
+      "options": null,
+      "tier": "spoof",
+      "hash": "500f375f1f0821dc",
+      "score": {
+        "passed": 367,
+        "total": 1290
+      },
+      "private": {
+        "score": {
+          "passed": 38,
+          "total": 132
+        },
+        "key": "3d91f7ba2cd1",
+        "programs": 22
+      },
+      "totals": {
+        "pass": 367,
+        "unusable": 6,
+        "refused": 754,
+        "mismatch": 169
+      },
+      "same_calls": {
+        "passed": 343,
+        "total": 367
+      },
+      "same_output": {
+        "passed": 303,
+        "total": 367
+      },
+      "created": "2026-12-10T18:27:04Z",
+      "seconds": 40.85,
+      "web": false,
+      "archived": false,
+      "levels": {
+        "4": {
+          "total": 645,
+          "passed": 261
+        },
+        "1": {
+          "total": 215,
+          "passed": 46
+        },
+        "2": {
+          "total": 215,
+          "passed": 31
+        },
+        "3": {
+          "total": 215,
+          "passed": 29
         }
       }
     },
