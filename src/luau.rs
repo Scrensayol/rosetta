@@ -1110,15 +1110,23 @@ pub fn normalize(text: &str, addresses: &mut HashMap<String, usize>) -> String {
                 continue;
             }
         }
-        // prog, or a module graph's prog.<module>
+        // prog, or a module graph's prog.<module>: error prefixes ("prog:12:") and
+        // debug.traceback() frames ("prog:448\n", "prog:172 function foo", escaped in trace args)
         if text[i..].starts_with("prog") {
             let name = 4 + bytes[i + 4..].iter().take_while(|b| b.is_ascii_alphanumeric() || **b == b'_' || **b == b'.').count();
             let digits = if bytes.get(i + name) == Some(&b':') { bytes[i + name + 1..].iter().take_while(|b| b.is_ascii_digit()).count() } else { 0 };
-            if digits > 0 && bytes.get(i + name + 1 + digits) == Some(&b':') {
-                out.push_str(&text[i..i + name]);
-                out.push_str(":?:");
-                i += name + 2 + digits;
-                continue;
+            if digits > 0 {
+                let after = i + name + 1 + digits;
+                let frame_end = matches!(bytes.get(after), Some(b':' | b'\n' | b'\r' | b'"') | None)
+                    || text[after..].starts_with("\\n")
+                    || text[after..].starts_with("\\r")
+                    || text[after..].starts_with(" function ");
+                if frame_end {
+                    out.push_str(&text[i..i + name]);
+                    out.push_str(":?");
+                    i = after;
+                    continue;
+                }
             }
         }
         if text[i..].starts_with("0x") {
@@ -1151,4 +1159,25 @@ pub fn normalize(text: &str, addresses: &mut HashMap<String, usize>) -> String {
         i += c.len_utf8();
     }
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn normalizes_error_and_traceback_lines() {
+        let mut addrs = HashMap::new();
+        assert_eq!(normalize("prog:12: boom", &mut addrs), "prog:?: boom");
+        assert_eq!(
+            normalize("tests:1479: err\nprog:448\nprog:172 function runExecutor\nprog.sub:9", &mut addrs),
+            "tests:1479: err\nprog:?\nprog:? function runExecutor\nprog.sub:?",
+        );
+        assert_eq!(
+            normalize(r#""tests:1479\nprog:448\nprog:172 function runExecutor\nprog:99""#, &mut addrs),
+            r#""tests:1479\nprog:?\nprog:? function runExecutor\nprog:?""#,
+        );
+        // Non-frame text after digits is left intact
+        assert_eq!(normalize("prog:42 items", &mut addrs), "prog:42 items");
+    }
 }
