@@ -141,7 +141,7 @@ pub fn entry(
         kind,
         detail: clip(&shown.detail, 4096),
         // a reduced program stands in for the original, which the suite can always rebuild
-        source: (library.is_none() && reduced.is_none()).then(|| clip(source, CLIP)),
+        source: (library.is_none() && reduced.is_none()).then(|| clip(&crate::luau::for_release(profile.extra.compiler, source), CLIP)),
         output: shown.output.as_deref().map(|o| clip(o, CLIP)),
         compare,
         reduced: reduced.map(|(s, _)| s),

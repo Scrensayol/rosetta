@@ -42,8 +42,7 @@ be right every time, so a second output that's wrong turns the pass into a failu
 different but still right only shows beside the score, as "same output again".
 
 Two numbers come out of it. The **score** is passes out of the round trips that count, over the
-public programs, and anyone can rerun it. The **ranking** is what the leaderboard sorts by: it adds
-the private programs (see [Hidden tests](#hidden-tests)), and every wrong output takes half a pass
+public programs, and anyone can rerun it. The **ranking** is what decompilers are placed by from rosetta-8 on: it adds the private programs (see [Hidden tests](#hidden-tests)), and every wrong output takes half a pass
 away. A refusal costs only the pass it isn't. Whoever gets no output knows it, and whoever gets
 wrong code that looks right doesn't, so a guess has to be right more than a third of the time to be
 worth making. Both numbers are in every result.
@@ -105,8 +104,9 @@ runs as a FASTCALL.
   (evaera's Promise, t, and RbxUtil's TableUtil, Option and Signal). Only the library is
   decompiled, then its own test suite runs against the output.
   See [libraries/README.md](libraries/README.md).
-- **gauntlet**: generated programs from far past the bench's own seeds that a strong decompiler got
-  wrong when they were searched for (`GAUNTLET` in [src/bench.rs](src/bench.rs)).
+- **gauntlet**: 38 generated programs from far past the bench's own seeds that some decompiler got
+  wrong. 26 are rosetta-7's, and 12 come from a search where nine decompilers were given the same 900
+  programs. `GAUNTLET` in [src/bench.rs](src/bench.rs) says who got which wrong.
 - **generated**: random programs built from a seed, the 30 with the most bytecode features out of
   1,000. Half of them (`nasty<seed>`, odd seeds) come
   from a meaner grammar: longer, nested deeper, more templates, `...` and multi-value calls spread
@@ -138,9 +138,9 @@ cargo build --release
 
 | tier | what it asks | programs | round trips |
 | --- | --- | --- | --- |
-| correct | does the output do what the original did, whatever compiled it? | 184 | 1,104 |
-| hostile | is it still right when the bytecode is rewritten, or lies? | 184 | 1,472 |
-| recovery | does it read like the original, and are the types back? | 184 | 920 |
+| correct | does the output do what the original did, whatever compiled it? | 196 | 1,176 |
+| hostile | is it still right when the bytecode is rewritten, or lies? | 196 | 1,568 |
+| recovery | does it read like the original, and are the types back? | 196 | 980 |
 | malformed | does it survive broken bytecode? | the 76 cases | 456 |
 
 Until rosetta-7 there were twelve tiers and 37,000 round trips. The big ones had ranked decompilers
@@ -180,8 +180,7 @@ them the difference between an import and an index, so the other profiles don't.
 Scripts in old dumps came from old compilers. The `+k` profiles compile with older Luau releases,
 built from [luau0-src](https://crates.io/crates/luau0-src) by
 [compilers/build.sh](compilers/build.sh). What comes back is recompiled with today's compiler,
-since the old bytecode runs on today's VM all the same. A program that uses syntax a release
-doesn't have is unusable there: Luau 590 has no `//`, which rules out about half.
+since the old bytecode runs on today's VM all the same. A program that uses syntax a release doesn't have is unusable there. Luau 590 has no `//`, so programs get a `%` in its place, which makes them other programs but no less useful ones.
 
 ### Hostile
 
@@ -215,14 +214,13 @@ what happens.
 Unlike a rewrite, a spoof changes what a program does on purpose. Programs run in a safe
 environment, as Roblox runs scripts: builtins take their fast paths, and imports resolve when the
 chunk loads. What the spoofed bytecode does there is what the decompile has to do. Every rewrite
-is valid bytecode that Luau's VM runs as it is, and `spoof-check` checks that each one is
-deterministic and runs.
+is valid bytecode that Luau's VM runs as it is. `spoof-check` checks that each one is deterministic, and that what it does comes from the program and not from what Rosetta itself leaves on the stack or the heap.
 
 | level | what lies |
 | --- | --- |
 | s1 | the builtin isn't the call: at a fast call, the function the fallback `CALL` loads is swapped for another (`math.floor` for `math.ceil`, `bit32.band` for `bit32.bor`, `type` for `typeof`). The fast path runs the builtin the `FASTCALL` names, and the `CALL` only runs when that builtin turns its arguments down |
 | s2 | + the arguments aren't the call's: `FASTCALL2` and `FASTCALL3` read their arguments from registers of their own, so those are swapped |
-| s3 | + the skip lies: a fast call's skip lands on a later `CALL` instead of its own, so when the builtin takes the fast path everything up to that call is skipped, and the builtin's results land where that call's would have |
+| s3 | + the skip lies: a fast call's skip lands on a later `CALL` instead of its own, so when the builtin takes the fast path everything up to that call is skipped, and the builtin's results land where that call's would have. A register that would be read later without a value gets one just before the fast call |
 | s4 | + every hint lies: `GETIMPORT`'s AUX path and its constant name different functions; `FORGPREP_NEXT` and `FORGPREP_INEXT` trade places and the loop's ipairs bit flips (the bit decides how the VM walks the table, the opcode doesn't); captures by reference become captures by value; `NEWCLOSURE` and `DUPCLOSURE` trade places (`DUPCLOSURE` hands back the same closure while its upvalues are the same); `NEWTABLE`'s size hints change, which decides what `#` says of a table with holes and the order `pairs` walks it in |
 
 The profiles are `O1g1+s1`, `O2g2+s3` and `O2g1+s4`. About 40% of spoofs change what a
@@ -236,15 +234,12 @@ program prints.
 | `O2g1+x3+r1` | the same, from bytecode full of junk and branches that always go one way |
 | `O1g1+t1+y1`, `O2g2+t1+y1` | every function's parameter and upvalue types |
 
-To read like the original (`+r1`), the output can have no more than 1.5 times its tokens, no
-endless loops it didn't have, nesting no more than two deeper, half its token shape in order, and
-at debug level 2 nine in ten of the local names the bytecode has. Each of those is something a
-reader would have to undo by hand. Up to rosetta-7 the names were counted against the source, which
-asked for ones the compiler had folded away. At x3 the junk never runs, so leaving it in is
+To read like the original (`+r1`), the output can have no more than 1.5 times its tokens, no endless loops it didn't have, nesting no more than two deeper, and half its token shape in order. It has to be built the same way too: an `elseif` written as one and not as an `if` inside an `else`, and nine in ten of the original's numeric loops, `for ... in` loops, method calls and functions still being that. At debug level 2 it also needs nine in ten of the local names. Each of those is something a reader would have to undo by hand.
+
+What the original had is read from its bytecode, over the code that can run. The compiler folds locals away and leaves functions in the chunk that nothing ever creates, and nobody can be asked for those. Up to rosetta-7 they were, so its readable and typed scores came out lower than they should have. At x3 the junk never runs, so leaving it in is
 correct, and unreadable.
 
-The typed profiles (`+t1+y1`) compile with type information for every function, and the recompiled
-bytecode has to have the same types. Only programs with types run there.
+The typed profiles (`+t1+y1`) compile with type information for every function, and nine in ten of the functions with any type have to come back with the same parameter and upvalue types. Only programs with types run there.
 
 Output that does the right thing and falls short here is "not recovered", which costs a pass and
 nothing more. Output that does the wrong thing is wrong, as everywhere.
@@ -256,7 +251,7 @@ breaks the cases' on purpose ([src/malformed.rs](src/malformed.rs)), one way per
 `b1` cut short, `b2` bits flipped, `b3` opcodes that don't exist, `b4` operands out of range, `b5`
 jumps out of the function or into an AUX word, `b6` tables pointing nowhere. Nothing right can
 come back, so nothing is compared: a decompiler passes when it ends on its own, refusing or
-giving output, and fails when it crashes or runs past 30 seconds.
+giving output, and fails when it crashes or runs past 30 seconds. It has to decompile the program as it was before it was broken, too, or refusing everything would pass.
 
 ### Hidden tests
 

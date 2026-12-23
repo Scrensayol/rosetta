@@ -360,8 +360,11 @@ fn about(source: &str) -> Option<String> {
 // decompiler got wrong (wrong output, not a refusal) when they were searched for (2026-12-03,
 // generator typed-v3: 4000 programs at every profile against sunberry and Tovek, then 2000 at
 // O2g1 and O1g2 against Composite, luarust, luacid and AnnonyA). Who got each wrong is in the
-// comment. A generator change makes these other programs: search again then
-const GAUNTLET: [(Grammar, u64); 26] = [
+// comment. The last 12 are from a second search on Luau 0.748 (2026-12-24), where nine decompilers got
+// the same 900 programs (nasty 30000..30600, full 40000..40300, at O2g1 and O1g2) and stopped once
+// four had come back wrong; the first four of each are here. Sunberry, Tovek, luacid, luarust and
+// Oracle got none wrong. A generator change makes these other programs: search again then
+const GAUNTLET: [(Grammar, u64); 38] = [
     (Grammar::Full, 20281), // tovek
     (Grammar::Full, 21830), // tovek
     (Grammar::Nasty, 22362), // sunberry
@@ -388,6 +391,18 @@ const GAUNTLET: [(Grammar, u64); 26] = [
     (Grammar::Nasty, 25860), // composite-luau
     (Grammar::Nasty, 25879), // luarust
     (Grammar::Nasty, 25940), // annonya
+    (Grammar::Nasty, 30028), // fission
+    (Grammar::Nasty, 30063), // fission
+    (Grammar::Nasty, 30111), // luaudec
+    (Grammar::Nasty, 30155), // fission
+    (Grammar::Nasty, 30162), // fission
+    (Grammar::Nasty, 30225), // annonya
+    (Grammar::Nasty, 30297), // composite
+    (Grammar::Nasty, 30300), // luaudec
+    (Grammar::Nasty, 30381), // luaudec
+    (Grammar::Nasty, 30465), // annonya
+    (Grammar::Nasty, 30494), // annonya
+    (Grammar::Nasty, 30557), // annonya
 ];
 
 fn sections(tier: Tier) -> Vec<Section> {

@@ -170,7 +170,25 @@ const ALL_BUILTINS: &[&str] = &[
 // v6 (663). Today's is LUAU in bench.rs
 pub const MATRIX: [u16; 2] = [590, 663];
 // Bump when the releases change: the fingerprint of the tier that uses them includes it
-pub const MATRIX_VERSION: &str = "matrix-2: 590 663";
+pub const MATRIX_VERSION: &str = "matrix-3: 590 (// as %) 663";
+
+// A program as an older release is given it. Luau had no `//` before 0.600, and most generated
+// programs use one, so there it's a `%`: the same operands in the same place, whole numbers from
+// whole numbers. What the program does is what its bytecode does, so any program will do
+pub fn for_release(version: u16, source: &str) -> std::borrow::Cow<'_, str> {
+    if version == 0 || version >= 600 {
+        return source.into();
+    }
+    let mut out = String::with_capacity(source.len());
+    let mut at = 0;
+    for t in crate::lex::tokenize(source).iter().filter(|t| t.op("//") || t.op("//=")) {
+        out.push_str(&source[at..t.start]);
+        out.push_str(if t.op("//") { "%" } else { "%=" });
+        at = t.end;
+    }
+    out.push_str(&source[at..]);
+    out.into()
+}
 
 // compiles with an older release, run as compilers/bin/luauc-<version> (or ROSETTA_COMPILERS/...)
 fn compile_with(version: u16, source: &str, profile: Profile) -> Result<Vec<u8>, String> {
@@ -185,7 +203,7 @@ fn compile_with(version: u16, source: &str, profile: Profile) -> Result<Vec<u8>,
         .stderr(std::process::Stdio::null())
         .spawn()
         .map_err(|e| format!("Luau {version}'s compiler ({}): {e}; build it with compilers/build.sh", path.display()))?;
-    child.stdin.take().unwrap().write_all(source.as_bytes()).map_err(|e| e.to_string())?;
+    child.stdin.take().unwrap().write_all(for_release(version, source).as_bytes()).map_err(|e| e.to_string())?;
     let out = child.wait_with_output().map_err(|e| e.to_string())?;
     if !out.status.success() {
         return Err(format!("Luau {version}'s compiler failed ({})", out.status));
