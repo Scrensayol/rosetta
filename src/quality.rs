@@ -18,9 +18,11 @@ pub struct Quality {
     pub locals: (usize, usize),
     pub depth: (usize, usize),
     pub endless: (usize, usize),
-    // original names the output declares, out of the original's: only at debug level 2,
-    // where the bytecode carries them
+    // original names the output declares, out of the ones the bytecode carries: only at debug level
+    // 2, and not a local the compiler folded away, whose name nobody was given
     pub names: Option<(usize, usize)>,
+    // a few of the ones that didn't come back
+    pub lost: Vec<String>,
     pub cpu: Duration,
 }
 
@@ -36,18 +38,21 @@ fn shape<'a>(tokens: &[Token<'a>]) -> Vec<&'a str> {
         .collect()
 }
 
-pub fn measure(original: &str, output: &str, debug_names: bool, cpu: Duration) -> Quality {
+// given: the local names in the bytecode the decompiler got, if it has any
+pub fn measure(original: &str, output: &str, given: Option<&BTreeSet<String>>, cpu: Duration) -> Quality {
     let (a, b) = (lex::tokenize(original), lex::tokenize(output));
     let (sa, sb) = (shape(&a), shape(&b));
     let deadline = std::time::Instant::now() + Duration::from_secs(2);
     let ops = capture_diff_slices_deadline(Algorithm::Myers, &sa, &sb, Some(deadline));
     let similarity = get_diff_ratio(&ops, sa.len(), sb.len()) as f64;
     let (da, db) = (lex::declared(&a), lex::declared(&b));
-    let names = debug_names.then(|| {
-        let want = da.iter().map(|t| t.text).collect::<BTreeSet<_>>();
+    let names = given.map(|given| {
+        let want = da.iter().map(|t| t.text).filter(|n| given.contains(*n)).collect::<BTreeSet<_>>();
         let have = db.iter().map(|t| t.text).collect::<BTreeSet<_>>();
-        (want.intersection(&have).count(), want.len())
+        let lost = want.difference(&have).take(4).map(|n| n.to_string()).collect::<Vec<_>>();
+        ((want.intersection(&have).count(), want.len()), lost)
     });
+    let (names, lost) = names.unzip();
     Quality {
         similarity,
         tokens: (b.len(), a.len()),
@@ -55,17 +60,18 @@ pub fn measure(original: &str, output: &str, debug_names: bool, cpu: Duration) -
         depth: (lex::nesting(&b).max, lex::nesting(&a).max),
         endless: (lex::endless_loops(&b), lex::endless_loops(&a)),
         names,
+        lost: lost.unwrap_or_default(),
         cpu,
     }
 }
 
 // The readability tier's bar, which a pass there has to clear as well: output no more than half
 // again the original's size, no endless loops the original didn't have, nesting no more than two
-// deeper, at least half the original's token shape in order, and at debug level 2 (where the
-// bytecode has them) nine in ten of the original's local names back. None is about style the
+// deeper, at least half the original's token shape in order, and at debug level 2 nine in ten of
+// the original's local names back, of the ones the bytecode has. None is about style the
 // original didn't choose: each is something a reader has to undo by hand
 // Bump when the bar moves: the readability tier's fingerprint includes it
-pub const READABLE_VERSION: &str = "readable-1: 1.5x tokens, endless, depth+2, 50% shape, 90% names";
+pub const READABLE_VERSION: &str = "readable-2: 1.5x tokens, endless, depth+2, 50% shape, 90% of the names given";
 
 pub fn readable(q: &Quality) -> Result<(), String> {
     let (out, orig) = q.tokens;
@@ -84,7 +90,7 @@ pub fn readable(q: &Quality) -> Result<(), String> {
     if let Some((have, want)) = q.names
         && have * 10 < want * 9
     {
-        return Err(format!("readability: {have} of the original's {want} local names"));
+        return Err(format!("readability: {have} of the {want} local names in the bytecode, not {}", q.lost.join(", ")));
     }
     Ok(())
 }
@@ -141,7 +147,8 @@ mod tests {
     #[test]
     fn identical_output_scores_perfectly() {
         let src = "local function add(a, b)\n\treturn a + b\nend\nprint(add(1, 2))\n";
-        let q = measure(src, src, true, Duration::ZERO);
+        let given = ["add", "a", "b"].map(String::from).into();
+        let q = measure(src, src, Some(&given), Duration::ZERO);
         assert_eq!(q.similarity, 1.0);
         assert_eq!(q.names, Some((3, 3)));
         assert_eq!(q.depth, (1, 1));
@@ -149,7 +156,9 @@ mod tests {
 
     #[test]
     fn renamed_output_keeps_shape_but_loses_names() {
-        let q = measure("local x = 1 print(x)", "local v1 = 1 print(v1)", true, Duration::ZERO);
+        // (y was folded away: its name isn't in the bytecode, so nobody is asked for it)
+        let given = ["x".to_string()].into();
+        let q = measure("local x, y = 1, 2 print(x)", "local v1, v2 = 1, 2 print(v1)", Some(&given), Duration::ZERO);
         assert_eq!(q.similarity, 1.0);
         assert_eq!(q.names, Some((0, 1)));
     }

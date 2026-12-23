@@ -1,2 +1,5 @@
 /target
 /out
+/adapters/luaudec/src
+/adapters/luaudec/build
+/adapters/luaudec/luaudec

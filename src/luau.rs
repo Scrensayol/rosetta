@@ -166,11 +166,11 @@ const ALL_BUILTINS: &[&str] = &[
     "vector.clamp", "vector.min", "vector.max", "vector.lerp", "Vector3.new",
 ];
 
-// Older Luau releases the compiler matrix compiles with, by version: bytecode v3 (545), v4 (609),
-// v5 with type information v1 (624), and v6 (663, 701). Today's is LUAU in bench.rs
-pub const MATRIX: [u16; 5] = [545, 609, 624, 663, 701];
-// Bump when the matrix's releases change: the matrix tier's fingerprint includes it
-pub const MATRIX_VERSION: &str = "matrix-1: 545 609 624 663 701";
+// Older Luau releases some profiles compile with, by version: bytecode v3 (590, the last of it) and
+// v6 (663). Today's is LUAU in bench.rs
+pub const MATRIX: [u16; 2] = [590, 663];
+// Bump when the releases change: the fingerprint of the tier that uses them includes it
+pub const MATRIX_VERSION: &str = "matrix-2: 590 663";
 
 // compiles with an older release, run as compilers/bin/luauc-<version> (or ROSETTA_COMPILERS/...)
 fn compile_with(version: u16, source: &str, profile: Profile) -> Result<Vec<u8>, String> {

@@ -439,6 +439,15 @@ impl Proto {
     }
 }
 
+// the names of locals and upvalues a chunk's debug info has, but for a local that's never alive
+// (None: a version this can't read)
+pub fn local_names(bytecode: &[u8]) -> Option<std::collections::BTreeSet<String>> {
+    let chunk = Chunk::parse(bytecode).ok()?;
+    let ids = chunk.protos.iter().filter_map(|p| p.debug.as_ref()).flat_map(|d| d.locals.iter().filter(|l| l.end > l.start).map(|l| l.name).chain(d.upvalues.iter().copied()));
+    // (string ids count from 1; 0 is no name)
+    Some(ids.filter_map(|id| chunk.strings.get((id as usize).checked_sub(1)?)).map(|s| String::from_utf8_lossy(s).into_owned()).collect())
+}
+
 // BytecodeBuilder::writeLineInfo: each word's line as an 8-bit delta from its span's baseline,
 // the span the largest power of two that keeps every delta in 8 bits
 fn write_lines(out: &mut Vec<u8>, lines: &[i32]) {

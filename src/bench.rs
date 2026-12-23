@@ -85,12 +85,14 @@ impl Tier {
 pub fn profiles(tier: Tier) -> Vec<Profile> {
     let at = |opt, debug, extra| Profile { opt, debug, extra };
     match tier {
-        // every global and library field logged (e2), and the last three compiled by older
-        // releases: bytecode v3, v4 and the first v6
+        // three with every global and library field logged (e2), which turns the VM's fast paths
+        // off, and one as Roblox runs it, where they're on and imports are looked up once: each
+        // catches what the other can't see. Then two compiled by older releases, bytecode v3 and v6.
+        // (v4 and v5 told nobody apart from v6 on rosetta-7)
         Tier::Correct => {
             let e = Extra { env: 2, ..Extra::NONE };
-            let k = |compiler| Extra { compiler, ..e };
-            vec![at(0, 1, e), at(1, 2, e), at(2, 1, e), at(2, 2, e), at(2, 1, k(545)), at(1, 2, k(609)), at(2, 2, k(663))]
+            let k = |compiler| Extra { compiler, ..Extra::NONE };
+            vec![at(0, 1, e), at(1, 2, e), at(2, 1, e), at(2, 2, Extra::NONE), at(2, 1, k(590)), at(1, 2, k(663))]
         }
         // the rewrites, two of them stripped (debug level 0: no names, no line info at all) as some
         // dumps are, then the lies. Each level of either has the ones below it in it, and -O0 has no
@@ -105,7 +107,6 @@ pub fn profiles(tier: Tier) -> Vec<Profile> {
                 at(1, 2, x(6)),
                 at(2, 2, x(7)),
                 at(1, 1, s(1)),
-                at(2, 1, s(2)),
                 at(2, 2, s(3)),
                 at(2, 1, s(4)),
             ]
@@ -115,7 +116,7 @@ pub fn profiles(tier: Tier) -> Vec<Profile> {
         Tier::Recovery => {
             let r = Extra { readable: 1, ..Extra::NONE };
             let y = Extra { type_info: 1, typed: 1, ..Extra::NONE };
-            vec![at(1, 2, r), at(2, 1, r), at(2, 2, r), at(2, 1, Extra { transform: 3, ..r }), at(1, 1, y), at(2, 2, y)]
+            vec![at(2, 1, r), at(2, 2, r), at(2, 1, Extra { transform: 3, ..r }), at(1, 1, y), at(2, 2, y)]
         }
         Tier::Malformed => Profile::ALL.iter().zip(1..).map(|(p, broken)| at(p.opt, p.debug, Extra { broken, ..Extra::NONE })).collect(),
     }
@@ -131,6 +132,15 @@ fn not_run(program: &Program, profile: Profile) -> Option<&'static str> {
     // and x4 and up make up every function's name
     if profile.extra.transform >= 4 && program.name.starts_with("debug_observable") {
         return Some("it prints its functions' names, which are made up here");
+    }
+    if profile.extra.readable > 0 && program.name == "dead_code" {
+        return Some("most of its source never made it into the bytecode");
+    }
+    if profile.extra.readable > 0 && program.name == "if_local" {
+        return Some("its loops only read like this in experimental syntax");
+    }
+    if profile.extra.transform >= 2 && program.name == "vector_imports" {
+        return Some("the rewrites take imports apart, which this program can tell");
     }
     if profile.extra.typed > 0 && !crate::luau::compile(&program.source, profile).is_ok_and(|b| roundtrip::has_types(&b)) {
         return Some("no types to bring back");
@@ -883,8 +893,7 @@ impl Decompiler for Perfect {
 // Checks a tier's grading without a decompiler: getting every program's own source back has to pass
 // everywhere, or a decompiler would be failed for being right. Two things it can't check: a spoofed
 // program's source is the wrong answer by design, and older compilers made something else of a few
-// programs (Luau 545 evaluated a multiple assignment in another order, 609 folded some constants
-// to other digits), which a decompiler sees in the bytecode and the source doesn't say
+// programs (some constants fold to other digits, for one), which a decompiler sees in the bytecode and the source doesn't say
 pub fn perfect_check(tier: Tier, show: usize, only: Option<&str>) -> ExitCode {
     let started = Instant::now();
     let sections = sections(tier);

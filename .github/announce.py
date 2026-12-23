@@ -147,7 +147,7 @@ VERSION_RE = re.compile(r'pub const (\w*VERSION): &str = "([^"]*)";')
 
 
 # bench.rs's constants that pick programs for every tier
-PROGRAMS_RE = re.compile(r"^(?:pub )?const (LUAU|MUTATION_SEED|FUZZ_START|FULL|GAUNTLET)\b[^=]*=(.*?);$", re.M | re.S)
+PROGRAMS_RE = re.compile(r"^(?:pub )?const (LUAU|MUTATION_SEED|FUZZ_START|POOL|KEPT|PRIVATE_KEPT|WRONG_COSTS|GAUNTLET)\b[^=]*=(.*?);$", re.M | re.S)
 ARM_RE = re.compile(r"^(Tier::\w+(?: \| Tier::\w+)*) =>")
 
 

@@ -220,7 +220,10 @@ fn check_main(
     {
         (kind, detail) = (Kind::Missed, why);
     }
-    let quality = (kind == Kind::Pass).then(|| quality::measure(source, &output, profile.debug >= 2, cpu));
+    let quality = (kind == Kind::Pass).then(|| {
+        let given = if profile.debug >= 2 { crate::chunk::local_names(&bytecode) } else { None };
+        quality::measure(source, &output, given.as_ref(), cpu)
+    });
     // where readable source is asked for, a pass has to read like the original too
     if profile.extra.readable > 0
         && let Some(Err(why)) = quality.as_ref().map(quality::readable)
