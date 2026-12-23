@@ -25,7 +25,7 @@ libc = "0.2"
 # mlua's main branch, pinned to a commit: released mlua (0.12.2) can't take luau0-src 0.24, and
 # Luau 746 is the first with `while local`
 mlua = { git = "https://github.com/mlua-rs/mlua", rev = "3c0fd858825a4756e5e858356c3c70ab83e64dbe", features = ["luau", "vendored"] }
-luau0-src = "=0.24.0"
+luau0-src = "=0.24.1"
 rayon = "1"
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1"

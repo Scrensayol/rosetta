@@ -324,7 +324,7 @@ fn features(source: &str, extra: Extra) -> Option<HashSet<u32>> {
     for opt in 0..=2u8 {
         let bytecode = luau::compile(source, Profile { opt, debug: 1, extra }).ok()?;
         if opt == 1 {
-            let run = luau::run(&bytecode);
+            let run = luau::with_side(source, || luau::run(&bytecode));
             match run.ending {
                 Ending::TimedOut => return None,
                 Ending::Errored(e) if e == luau::OUT_OF_MEMORY || run.log.is_empty() => return None,

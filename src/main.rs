@@ -190,7 +190,12 @@ enum Command {
     },
     /// Run a bytecode file with Rosetta's Luau and print what it prints
     #[command(hide = true)]
-    Run { bytecode: PathBuf },
+    Run {
+        bytecode: PathBuf,
+        /// As a LocalScript, the way a program with "--!rosetta-client" near its top runs
+        #[arg(long)]
+        client: bool,
+    },
     /// Write the limits section's programs into a directory, to check or reproduce them
     #[command(hide = true)]
     Limits { dir: PathBuf },
@@ -323,10 +328,11 @@ fn main() -> ExitCode {
             }
             ExitCode::SUCCESS
         }
-        Command::Run { bytecode } => {
+        Command::Run { bytecode, client } => {
             // ROSETTA_SAFEENV runs it the way the spoof tier does
             let watch = Extra { spoof: std::env::var_os("ROSETTA_SAFEENV").is_some() as u8, ..Extra::default() };
-            let observed = luau::run_env(&fs::read(&bytecode).expect("read bytecode"), None, watch);
+            let side = if client { "--!rosetta-client" } else { "" };
+            let observed = luau::with_side(side, || luau::run_env(&fs::read(&bytecode).expect("read bytecode"), None, watch));
             for line in &observed.log {
                 println!("{line}");
             }

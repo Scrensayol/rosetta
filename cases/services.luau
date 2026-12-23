@@ -1,3 +1,4 @@
+--!rosetta-client
 -- naming hints: services, children, modules, instances
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")

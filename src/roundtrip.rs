@@ -61,12 +61,16 @@ pub fn check(source: &str, library: Option<&Library>, profile: Profile, decompil
 // One that's right but different only shows in `stable`. A second decompile that fails or refuses
 // isn't held against it (a web API's hiccup looks the same)
 pub fn check_with(source: &str, library: Option<&Library>, profile: Profile, decompiler: &dyn Decompiler, twice: bool) -> Verdict {
+    luau::with_side(source, || check_sided(source, library, profile, decompiler, twice))
+}
+
+fn check_sided(source: &str, library: Option<&Library>, profile: Profile, decompiler: &dyn Decompiler, twice: bool) -> Verdict {
     // a program that takes input runs with its public inputs, unless the caller gave others (the
     // private section's)
     if !luau::has_inputs() {
         let inputs = luau::input_directive(source);
         if !inputs.is_empty() {
-            return luau::with_inputs(&inputs, || check_with(source, library, profile, decompiler, twice));
+            return luau::with_inputs(&inputs, || check_sided(source, library, profile, decompiler, twice));
         }
     }
     // a module graph: the main program goes the usual way, and each module is compiled,

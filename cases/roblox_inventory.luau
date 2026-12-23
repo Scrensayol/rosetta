@@ -1,3 +1,4 @@
+--!rosetta-client
 -- an inventory and shop behind remotes: a RemoteFunction the client invokes to buy, server-side
 -- validation of every argument, a RemoteEvent that tells the client what changed, an OOP class
 local ReplicatedStorage = game:GetService("ReplicatedStorage")

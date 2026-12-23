@@ -1,3 +1,4 @@
+--!rosetta-client
 -- a LocalScript: keybinds through UserInputService and ContextActionService, a sprint toggle on the
 -- humanoid, a click counter in a ScreenGui built in code, with UDim2 layout and Color3 lerps
 local Players = game:GetService("Players")

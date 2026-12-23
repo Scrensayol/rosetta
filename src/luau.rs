@@ -581,6 +581,17 @@ impl Library {
 thread_local! {
     static MODULES: RefCell<Vec<(String, Vec<u8>)>> = const { RefCell::new(Vec::new()) };
     static INPUTS: RefCell<Vec<f64>> = const { RefCell::new(Vec::new()) };
+    static CLIENT: Cell<bool> = const { Cell::new(false) };
+}
+
+// Runs f with programs run as the script their source asks to be: a "--!rosetta-client" line near
+// the top makes it a LocalScript, with a Players.LocalPlayer, and not a Script on the server
+pub fn with_side<T>(source: &str, f: impl FnOnce() -> T) -> T {
+    let client = source.lines().take(5).any(|l| l.trim_end() == "--!rosetta-client");
+    let old = CLIENT.replace(client);
+    let result = f();
+    CLIENT.set(old);
+    result
 }
 
 // Runs f with programs run once per input, each given to the main chunk as its ... (see run_env)
@@ -765,7 +776,7 @@ fn run_env_once(bytecode: &[u8], library: Option<&Library>, watch: Extra, input:
     let newobject = unsafe { lua.create_c_function(newobject) }.unwrap();
     // native/fastcalls.cpp knows the environment's code by this chunk name, and leaves its fast
     // calls unrecorded
-    let hooks = lua.load(&roblox[..]).set_mode(ChunkMode::Binary).set_name("=roblox").call::<mlua::Table>((newobject, lua.globals())).expect("the Roblox environment runs");
+    let hooks = lua.load(&roblox[..]).set_mode(ChunkMode::Binary).set_name("=roblox").call::<mlua::Table>((newobject, lua.globals(), CLIENT.get())).expect("the Roblox environment runs");
     lua.set_type_metatable::<mlua::Vector>(Some(hooks.get::<mlua::Table>("vectorMeta").unwrap()));
     let run = hooks.get::<mlua::Function>("run").unwrap();
     let dump = hooks.get::<mlua::Function>("dump").unwrap();
