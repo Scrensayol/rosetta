@@ -740,6 +740,16 @@ pub fn spoof_check(show: usize, only: Option<&str>, level: Option<u8>) -> ExitCo
                     } else if seen != want {
                         t.changed += 1;
                     }
+                    // and it can't come from what the harness leaves behind on the stack or the heap, which
+                    // no source could say (checked where the compiler's own bytecode doesn't care either)
+                    let bare = |b: &[u8]| crate::luau::untraced(|| observe(program, b, watch));
+                    if seen.ending != crate::luau::Ending::TimedOut
+                        && let without = bare(&a)
+                        && without != seen
+                        && bare(&bytecode) == want
+                    {
+                        t.broken.push(format!("{name}: does something else without the tracer: {}", roundtrip::first_difference(&seen, &without)));
+                    }
                     // the same run twice: the reference has to be one thing
                     let again = observe(program, &a, watch);
                     // (a run that hits the wall-clock limit under load isn't the spoof's doing)

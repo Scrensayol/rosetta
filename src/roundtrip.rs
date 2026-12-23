@@ -318,7 +318,7 @@ fn first_text_difference(first: &str, second: &str) -> String {
     }
 }
 
-fn first_difference(want: &Observation, got: &Observation) -> String {
+pub fn first_difference(want: &Observation, got: &Observation) -> String {
     for (i, (w, g)) in want.log.iter().zip(&got.log).enumerate() {
         if w != g {
             return format!("line {}: want `{w}` got `{g}`", i + 1);

@@ -17,7 +17,8 @@
 //    of their own, not the call's, so those are swapped around
 // 3. the skip lies: a fast call's skip lands on a later CALL instead of its own, so when the
 //    builtin takes the fast path, everything up to and including that call is skipped and the
-//    builtin's results land where that call's would have
+//    builtin's results land where that call's would have. A register that would leave without a
+//    value and is read later gets one just before the fast call
 // 4. every hint lies: GETIMPORT's AUX path and its constant name different functions (in a safe
 //    environment the VM takes the constant, resolved when the chunk loads); FORGPREP_NEXT and
 //    FORGPREP_INEXT trade places, and the loop's ipairs bit flips (the bit decides how the VM walks
@@ -28,7 +29,7 @@
 //
 // ROSETTA_SPOOF_OFF=builtins,args,skips,imports,loops,captures,closures,tables turns pieces off
 
-use super::{Func, Ins, decode, encode, is_call, jump_field, op};
+use super::{Func, Ins, decode, insert, is_call, jump_field, op, relocate, spots};
 use crate::{
     chunk::{Chunk, Constant, Proto},
     rng::Rng,
@@ -36,13 +37,16 @@ use crate::{
 
 pub const LEVELS: u8 = 4;
 // Bump when a rewrite changes: the spoof tier's fingerprint includes it
-pub const VERSION: &str = "spoof-3";
+pub const VERSION: &str = "spoof-4";
 
 // Builtins whose fast path turns its arguments down when the GC is due (luaC_needsGC in
 // lbuiltins.cpp: string.char, string.sub, tostring, table.create). Whether their fallback runs
 // depends on how much the program has allocated, which a decompile that's right still changes, so
 // their fast calls are left alone
 const GC_SENSITIVE: [u8; 4] = [42, 45, 63, 133];
+// and an import of one stays what it is: it can be what one of those falls back to, straight away
+// or through a local it was put in (`local char = string.char`)
+const GC_SENSITIVE_PATHS: [&str; 4] = ["string.char", "string.sub", "tostring", "table.create"];
 
 const GETIMPORT: u8 = 12;
 const CLOSEUPVALS: u8 = 11;
@@ -129,6 +133,8 @@ pub struct Counts {
     pub builtins: usize,
     pub args: usize,
     pub skips: usize,
+    // registers given a value so a skip leaves nothing undefined
+    pub fills: usize,
     pub imports: usize,
     pub loops: usize,
     pub captures: usize,
@@ -141,6 +147,7 @@ impl Counts {
         self.builtins += o.builtins;
         self.args += o.args;
         self.skips += o.skips;
+        self.fills += o.fills;
         self.imports += o.imports;
         self.loops += o.loops;
         self.captures += o.captures;
@@ -153,8 +160,8 @@ impl std::fmt::Display for Counts {
     fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
         write!(
             f,
-            "{} builtins, {} argument swaps, {} skips, {} imports, {} loops, {} captures, {} closures, {} tables",
-            self.builtins, self.args, self.skips, self.imports, self.loops, self.captures, self.closures, self.tables
+            "{} builtins, {} argument swaps, {} skips ({} registers filled for them), {} imports, {} loops, {} captures, {} closures, {} tables",
+            self.builtins, self.args, self.skips, self.fills, self.imports, self.loops, self.captures, self.closures, self.tables
         )
     }
 }
@@ -288,6 +295,15 @@ impl RegSet {
         RegSet([self.0[0] & !other.0[0], self.0[1] & !other.0[1], self.0[2] & !other.0[2], self.0[3] & !other.0[3]])
     }
 
+    fn has(self, r: u8) -> bool {
+        self.0[(r >> 6) as usize] >> (r & 63) & 1 == 1
+    }
+
+    fn len(self) -> u32 {
+        self.0.iter().map(|w| w.count_ones()).sum()
+    }
+
+    #[cfg(test)]
     fn is_subset_of(self, other: RegSet) -> bool {
         self.minus(other) == RegSet::default()
     }
@@ -297,6 +313,18 @@ fn call_results(i: &Ins) -> RegSet {
     let mut w = RegSet::default();
     if i.c() > 1 {
         w.set_range(i.a(), i.a() as usize + i.c() as usize - 1);
+    }
+    w
+}
+
+// The registers an open-ended result list may fill: from the first one to the top of the stack.
+// Whatever reads it (a call, a return or a SETLIST with no count) reads only what this wrote and
+// the fixed arguments in front of it, so nothing from before is read through it. That's worth
+// nothing as a definition, since where the list ended isn't known
+fn open_results(i: &Ins, max_stack: usize) -> RegSet {
+    let mut w = RegSet::default();
+    if (is_call(i.op) && i.c() == 0) || (i.op == op::GETVARARGS && i.b() == 0) {
+        w.set_range(i.a(), max_stack);
     }
     w
 }
@@ -335,7 +363,7 @@ fn reg_effects(i: &Ins, max_stack: usize) -> (RegSet, RegSet) {
             r.set(b);
             w.set_range(a, a as usize + 2);
         }
-        op::CALL => {
+        op::CALL | op::CALLFB => {
             r.set(a);
             if b == 0 {
                 r.set_range(a.saturating_add(1), max_stack);
@@ -437,7 +465,8 @@ fn succs(ins: &[Ins], i: usize) -> [Option<usize>; 2] {
 }
 
 // Registers that may be read before being redefined along some path starting at each instruction.
-fn compute_live_in(ins: &[Ins], max_stack: usize) -> Vec<RegSet> {
+// fills are the registers given a value just before an instruction (see spoof_proto)
+fn compute_live_in(ins: &[Ins], fills: &[RegSet], max_stack: usize) -> Vec<RegSet> {
     let n = ins.len();
     let effects: Vec<(RegSet, RegSet)> = ins.iter().map(|i| reg_effects(i, max_stack)).collect();
     let mut live_in = vec![RegSet::default(); n];
@@ -454,7 +483,7 @@ fn compute_live_in(ins: &[Ins], max_stack: usize) -> Vec<RegSet> {
                     && t + 1 < n
                 {
                     // Taking the fast path writes the target CALL's result registers before resuming at t + 1
-                    out = out.union(live_in[t + 1].minus(call_results(&ins[t])));
+                    out = out.union(live_in[t + 1].minus(call_results(&ins[t])).minus(open_results(&ins[t], max_stack)));
                 }
             } else {
                 for s in succs(ins, i).into_iter().flatten() {
@@ -462,7 +491,7 @@ fn compute_live_in(ins: &[Ins], max_stack: usize) -> Vec<RegSet> {
                 }
             }
             let (r, w) = effects[i];
-            let next_in = r.union(out.minus(w));
+            let next_in = r.union(out.minus(w).minus(open_results(&ins[i], max_stack))).minus(fills[i]);
             if next_in != live_in[i] {
                 live_in[i] = next_in;
                 changed = true;
@@ -474,7 +503,7 @@ fn compute_live_in(ins: &[Ins], max_stack: usize) -> Vec<RegSet> {
 
 // Registers guaranteed to hold a value written inside this function (and not clobbered by a later
 // CALL's frame above CALL.A) on every path reaching each instruction.
-fn compute_defined_before(ins: &[Ins], num_params: u8, max_stack: usize) -> Vec<RegSet> {
+fn compute_defined_before(ins: &[Ins], fills: &[RegSet], num_params: u8, max_stack: usize) -> Vec<RegSet> {
     let n = ins.len();
     if n == 0 {
         return Vec::new();
@@ -494,10 +523,10 @@ fn compute_defined_before(ins: &[Ins], num_params: u8, max_stack: usize) -> Vec<
             if !reached[i] {
                 continue;
             }
-            let cur = def_in[i];
+            let cur = def_in[i].union(fills[i]);
             let o = ins[i].op;
             let mut fall = cur;
-            if o == op::CALL {
+            if is_call(o) {
                 // LOP_CALL runs the callee frame on caller_base[A+1..] and never zeroes it on return
                 fall.clear_above(ins[i].a());
             } else if o == op::FORGLOOP {
@@ -572,7 +601,7 @@ fn written_upvalues(protos: &[Proto]) -> Vec<Vec<bool>> {
 }
 
 fn spoof_proto(strings: &mut Vec<Vec<u8>>, p: &mut Proto, written: &[Vec<bool>], rng: &mut Rng, level: u8, counts: &mut Counts) -> Result<(), String> {
-    let Func { mut ins, .. } = decode(p)?;
+    let Func { mut ins, starts, size } = decode(p)?;
     let n = ins.len();
     let mut targeted = vec![false; n];
     for i in &ins {
@@ -582,8 +611,12 @@ fn spoof_proto(strings: &mut Vec<Vec<u8>>, p: &mut Proto, written: &[Vec<bool>],
     }
     let mut touched = vec![false; n];
     let max_stack = p.max_stack as usize;
-    let mut live_in = if level >= 3 && !off("skips") { Some(compute_live_in(&ins, max_stack)) } else { None };
-    let mut def_before = if level >= 3 && !off("skips") { Some(compute_defined_before(&ins, p.num_params, max_stack)) } else { None };
+    // what a skip leaves undefined gets a value first: an instruction put in front of the fast call
+    let mut fills = vec![RegSet::default(); n];
+    let mut fill_with = vec![Vec::new(); n];
+    let skips = level >= 3 && !off("skips");
+    let mut live_in = if skips { compute_live_in(&ins, &fills, max_stack) } else { Vec::new() };
+    let mut def_before = if skips { compute_defined_before(&ins, &fills, p.num_params, max_stack) } else { Vec::new() };
 
     // levels 1 to 3: the fast calls
     for k in 0..n {
@@ -633,7 +666,7 @@ fn spoof_proto(strings: &mut Vec<Vec<u8>>, p: &mut Proto, written: &[Vec<bool>],
             }
         }
         // 3: the skip goes on to a later CALL, over straight-line code nothing jumps into
-        if level >= 3 && !off("skips") && o != op::FASTCALL && rng.chance(75) {
+        if skips && o != op::FASTCALL && rng.chance(75) {
             let mut found = Vec::new();
             let mut x = call + 1;
             while x < n && x <= call + 16 {
@@ -651,31 +684,33 @@ fn spoof_proto(strings: &mut Vec<Vec<u8>>, p: &mut Proto, written: &[Vec<bool>],
                 }
                 x += 1;
             }
-            if !found.is_empty() {
-                // Reject skips that leave any live register after `to` undefined or clobbered by a
-                // prior CALL's stack frame, which would read cross-frame VM stack residue.
-                if let (Some(live), Some(defs)) = (live_in.as_ref(), def_before.as_ref()) {
-                    let at_k = defs[k];
-                    found.retain(|&to| {
-                        let need = live.get(to + 1).copied().unwrap_or_default();
-                        let have = at_k.union(call_results(&ins[to]));
-                        need.is_subset_of(have)
-                    });
-                }
-            }
+            // A skip can leave a register that's read later without a value, or with one a call since
+            // has written its frame over: what's there then is whatever another function left on the
+            // stack, which no source could say. It gets a value in front of the fast call, where
+            // nothing needs what the register holds, or the skip isn't taken
+            let missing = |to: usize| live_in.get(to + 1).copied().unwrap_or_default().minus(def_before[k].union(call_results(&ins[to])));
+            let fillable = !found.is_empty() && !targeted[k] && spots(&ins).writes[k];
+            found.retain(|&to| {
+                let m = missing(to);
+                m == RegSet::default() || (fillable && m.len() <= 3 && m.intersect(live_in[k + 1]) == RegSet::default())
+            });
             if !found.is_empty() {
                 let to = *rng.pick(&found);
                 if std::env::var_os("ROSETTA_TRACE_SPOOF").is_some() {
                     eprintln!("skip {k} {o}: {call} -> {to}: {:?}", (k..=to).map(|j| ins[j].op).collect::<Vec<_>>());
                 }
+                let m = missing(to);
+                for r in (0..=255u8).filter(|&r| m.has(r)) {
+                    let line = ins[k].lines.0;
+                    // (more often a number: a program that errors on nil tests nothing after it)
+                    fill_with[k].push(if rng.chance(70) { Ins::ad(op::LOADN, r, rng.range(-9, 99) as i16, line) } else { Ins::new(op::LOADNIL, r, 0, 0, line) });
+                    counts.fills += 1;
+                }
+                fills[k] = fills[k].union(m);
                 ins[k].target = Some(to);
                 counts.skips += 1;
-                if live_in.is_some() {
-                    live_in = Some(compute_live_in(&ins, max_stack));
-                }
-                if def_before.is_some() {
-                    def_before = Some(compute_defined_before(&ins, p.num_params, max_stack));
-                }
+                live_in = compute_live_in(&ins, &fills, max_stack);
+                def_before = compute_defined_before(&ins, &fills, p.num_params, max_stack);
             }
         }
     }
@@ -696,7 +731,9 @@ fn spoof_proto(strings: &mut Vec<Vec<u8>>, p: &mut Proto, written: &[Vec<bool>],
                                 ins[k].aux = Some(id);
                                 counts.imports += 1;
                             }
-                        } else if let Some((kk, _)) = import_constant(strings, p, other) {
+                        } else if !GC_SENSITIVE_PATHS.contains(&&*path)
+                            && let Some((kk, _)) = import_constant(strings, p, other)
+                        {
                             // the constant changes, and the AUX path keeps the old name
                             set_d(&mut ins[k], kk);
                             counts.imports += 1;
@@ -767,13 +804,9 @@ fn spoof_proto(strings: &mut Vec<Vec<u8>>, p: &mut Proto, written: &[Vec<bool>],
         }
     }
 
-    // the layout doesn't change: only words do, and a skip's distance
-    let (code, _, _) = encode(&ins)?;
-    if code.len() != p.code.len() {
-        return Err("the code changed length".into());
-    }
-    p.code = code;
-    Ok(())
+    let want = fill_with.iter().map(|f| !f.is_empty()).collect::<Vec<_>>();
+    let ins = insert(ins, &want, |k| std::mem::take(&mut fill_with[k]));
+    relocate(p, &ins, &starts, size)
 }
 
 // Spoofs a chunk at a level from 1 to LEVELS. A function the rewrite can't handle stays as it was
@@ -831,8 +864,9 @@ print(f(-3.5))
             let chunk = Chunk::parse(&spoofed).unwrap();
             for p in &chunk.protos {
                 let Ok(Func { ins, .. }) = decode(p) else { continue };
-                let live = compute_live_in(&ins, p.max_stack as usize);
-                let defs = compute_defined_before(&ins, p.num_params, p.max_stack as usize);
+                let none = vec![RegSet::default(); ins.len()];
+                let live = compute_live_in(&ins, &none, p.max_stack as usize);
+                let defs = compute_defined_before(&ins, &none, p.num_params, p.max_stack as usize);
                 for (k, i) in ins.iter().enumerate() {
                     if matches!(i.op, op::FASTCALL1 | op::FASTCALL2 | op::FASTCALL2K | op::FASTCALL3)
                         && let Some(to) = i.target

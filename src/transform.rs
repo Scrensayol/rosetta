@@ -1136,8 +1136,22 @@ fn transform_proto(p: &mut Proto, rng: &mut Rng, level: u8) -> Result<(), String
         }
     }
 
-    // lay it out, and carry along everything that names a pc
-    let (code, lines, at) = encode(&ins)?;
+    // past level 1 the ranges of locals say nothing true any more
+    if level >= 2 {
+        if let Some(d) = &mut p.debug {
+            d.locals.clear();
+        }
+        if let Some(t) = &mut p.types {
+            t.locals.clear();
+        }
+    }
+    relocate(p, &ins, &starts, size)
+}
+
+// Lays instructions out as a function's code, and carries along everything of its that names a pc.
+// starts and size are the ones it was decoded with
+fn relocate(p: &mut Proto, ins: &[Ins], starts: &HashMap<usize, usize>, size: usize) -> Result<(), String> {
+    let (code, lines, at) = encode(ins)?;
     let mut moved = HashMap::new();
     for (j, i) in ins.iter().enumerate() {
         if let Some(o) = i.orig {
@@ -1151,25 +1165,17 @@ fn transform_proto(p: &mut Proto, rng: &mut Rng, level: u8) -> Result<(), String
         starts.get(&old).and_then(|k| moved.get(k)).map(|&pc| pc as u32).ok_or_else(|| format!("pc {old} isn't an instruction"))
     };
     if let Some(d) = &mut p.debug {
-        if level >= 2 {
-            d.locals.clear();
-        } else {
-            for l in &mut d.locals {
-                l.start = new_pc(l.start as usize)?;
-                l.end = new_pc(l.end as usize)?;
-            }
+        for l in &mut d.locals {
+            l.start = new_pc(l.start as usize)?;
+            l.end = new_pc(l.end as usize)?;
         }
     }
     if let Some(t) = &mut p.types {
-        if level >= 2 {
-            t.locals.clear();
-        } else {
-            for l in &mut t.locals {
-                let start = new_pc(l.start as usize)?;
-                let end = new_pc((l.start + l.len) as usize)?;
-                l.start = start;
-                l.len = end.saturating_sub(start);
-            }
+        for l in &mut t.locals {
+            let start = new_pc(l.start as usize)?;
+            let end = new_pc((l.start + l.len) as usize)?;
+            l.start = start;
+            l.len = end.saturating_sub(start);
         }
     }
     for fb in &mut p.feedback {

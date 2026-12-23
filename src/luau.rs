@@ -587,6 +587,17 @@ thread_local! {
     static MODULES: RefCell<Vec<(String, Vec<u8>)>> = const { RefCell::new(Vec::new()) };
     static INPUTS: RefCell<Vec<f64>> = const { RefCell::new(Vec::new()) };
     static CLIENT: Cell<bool> = const { Cell::new(false) };
+    static UNTRACED: Cell<bool> = const { Cell::new(false) };
+}
+
+// Runs f with programs calling the library functions themselves, not the tracer's wrappers. No
+// call is recorded then, and what the wrappers leave on the stack and the heap isn't there: a
+// program that does something else has read what it never wrote, or depends on when the GC runs
+pub fn untraced<T>(f: impl FnOnce() -> T) -> T {
+    let old = UNTRACED.replace(true);
+    let result = f();
+    UNTRACED.set(old);
+    result
 }
 
 // Runs f with programs run as the script their source asks to be: a "--!rosetta-client" line near
@@ -807,7 +818,7 @@ fn run_env_once(bytecode: &[u8], library: Option<&Library>, watch: Extra, input:
     let calls = Rc::new(RefCell::new(Calls::default()));
     // this thread records from here on, through the Lua wrappers and the fast paths' alike
     let _tracing = Tracing::start(calls.clone());
-    {
+    if !UNTRACED.get() {
         static TRACER_CODE: std::sync::OnceLock<Vec<u8>> = std::sync::OnceLock::new();
         let tracer = TRACER_CODE.get_or_init(|| compile(TRACER, Profile::new(1, 1)).expect("tracer compiles"));
         let record = lua
@@ -1125,6 +1136,17 @@ pub fn normalize(text: &str, addresses: &mut HashMap<String, usize>) -> String {
                 i = kind + len;
                 continue;
             }
+        }
+        // an error a traced function raises (see TRACER) has the wrapper's position in front, where
+        // without the tracer it would be the line of the program that called it
+        if let Some(rest) = text[i..].strip_prefix("tracer:")
+            && let digits = rest.bytes().take_while(u8::is_ascii_digit).count()
+            && digits > 0
+            && rest.as_bytes().get(digits) == Some(&b':')
+        {
+            out.push_str("prog:?:");
+            i += "tracer:".len() + digits + 1;
+            continue;
         }
         // prog, or a module graph's prog.<module>: error prefixes ("prog:12:") and
         // debug.traceback() frames ("prog:448\n", "prog:172 function foo", escaped in trace args)
