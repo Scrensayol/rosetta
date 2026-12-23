@@ -803,9 +803,10 @@ fn run(common: &Common, cases: Vec<Case>, reduce: bool, generator_version: &str)
         let count = |k| totals.get(&k).copied().unwrap_or(0);
         let usable = totals.values().sum::<usize>() - count(Kind::Unusable);
         println!(
-            "{name}: {}/{usable} pass | {} mismatch, {} don't recompile, {} decompile failures, {} refused | {} unusable inputs",
+            "{name}: {}/{usable} pass | {} mismatch, {} not recovered, {} don't recompile, {} decompile failures, {} refused | {} unusable inputs",
             count(Kind::Pass),
             count(Kind::Mismatch),
+            count(Kind::Missed),
             count(Kind::RecompileFailed),
             count(Kind::DecompileFailed),
             count(Kind::Refused),

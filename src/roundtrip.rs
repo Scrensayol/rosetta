@@ -143,8 +143,7 @@ fn check_main(
         Ok(b) => b,
         Err(e) => return Verdict::new(Kind::Unusable, format!("input doesn't compile: {e}")),
     };
-    // broken bytecode: nothing right can come back from broken bytecode, so only how the
-    // decompiler ends is graded. Ending on its own passes (a refusal or any output), a crash or
+    // nothing right can come back from broken bytecode, so only how the decompiler ends is graded. Ending on its own passes (a refusal or any output), a crash or
     // a timeout doesn't
     if profile.extra.broken > 0 {
         let broken = crate::malformed::apply(&bytecode, profile.extra.broken);
@@ -162,8 +161,7 @@ fn check_main(
     if want.ending == Ending::Errored(luau::OUT_OF_MEMORY.into()) {
         return Verdict::new(Kind::Unusable, "input exhausts the memory limit");
     }
-    // rewritten bytecode: the decompiler gets rewritten bytecode, which has to do exactly what
-    // the compiler's did. If it doesn't, that's Rosetta's bug, and the program counts for nobody
+    // the decompiler gets rewritten bytecode, which has to do exactly what the compiler's did. If it doesn't, that's Rosetta's bug, and the program counts for nobody
     let bytecode = match profile.extra.transform {
         0 => bytecode,
         level => match transform::apply(&bytecode, level) {

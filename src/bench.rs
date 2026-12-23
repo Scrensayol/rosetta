@@ -42,7 +42,7 @@ const WRONG_COSTS: f64 = 0.5;
 
 #[derive(Clone, Copy, PartialEq, Eq, clap::ValueEnum)]
 pub enum Tier {
-    /// What the compiler writes, today's and three older releases': the output has to do what the
+    /// What the compiler writes, today's and two older releases': the output has to do what the
     /// original did, down to the globals it touches and their order
     Correct,
     /// Bytecode no compiler wrote: rewritten to look different and do the same (see transform.rs),
@@ -817,6 +817,10 @@ pub fn transform_check(tier: Tier, show: usize, only: Option<&str>) -> ExitCode 
                 return t;
             }
             for level in 1..=crate::transform::LEVELS {
+                // (a program that can tell a rewrite happened isn't run at that level)
+                if not_run(program, Profile { extra: Extra { transform: level, ..Extra::NONE }, ..base }).is_some() {
+                    continue;
+                }
                 t.runs += 1;
                 if std::env::var_os("ROSETTA_TRACE_TRANSFORM").is_some() {
                     eprintln!("run {} {profile}+x{level}", program.name);
@@ -893,7 +897,8 @@ impl Decompiler for Perfect {
 // Checks a tier's grading without a decompiler: getting every program's own source back has to pass
 // everywhere, or a decompiler would be failed for being right. Two things it can't check: a spoofed
 // program's source is the wrong answer by design, and older compilers made something else of a few
-// programs (some constants fold to other digits, for one), which a decompiler sees in the bytecode and the source doesn't say
+// programs (some constants fold to other digits, for one), which the bytecode shows and the source
+// doesn't
 pub fn perfect_check(tier: Tier, show: usize, only: Option<&str>) -> ExitCode {
     let started = Instant::now();
     let sections = sections(tier);
