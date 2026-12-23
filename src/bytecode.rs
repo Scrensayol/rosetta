@@ -111,6 +111,28 @@ pub fn functions(bytecode: &[u8]) -> Option<Vec<Vec<(u8, Option<usize>)>>> {
     Some(out)
 }
 
+// What a program is built out of that its bytecode still tells apart: numeric for loops, for-in
+// loops, method calls and the functions it creates (see transform::structure)
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Structure {
+    pub numeric: usize,
+    pub generic: usize,
+    pub methods: usize,
+    pub functions: usize,
+}
+
+impl Structure {
+    // the more of each
+    pub fn max(self, o: Structure) -> Structure {
+        Structure {
+            numeric: self.numeric.max(o.numeric),
+            generic: self.generic.max(o.generic),
+            methods: self.methods.max(o.methods),
+            functions: self.functions.max(o.functions),
+        }
+    }
+}
+
 // What a decompiler sees, reduced to small numbers: opcode pairs and triples in each function,
 // and every jump's direction and landing opcode. A program is new to the fuzzer when it has one
 // of these that nothing before it had. tag keeps different compile settings apart

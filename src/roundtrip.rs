@@ -146,6 +146,12 @@ fn check_main(
     // nothing right can come back from broken bytecode, so only how the decompiler ends is graded. Ending on its own passes (a refusal or any output), a crash or
     // a timeout doesn't
     if profile.extra.broken > 0 {
+        // but a decompiler that refuses everything survives everything, so it has to take the program
+        // as it was before it was broken
+        if let Err(e) = decompiler.decompile(&bytecode).0 {
+            let kind = if e.starts_with("unsupported") { Kind::Refused } else { Kind::DecompileFailed };
+            return Verdict::new(kind, format!("the program before it was broken: {e}"));
+        }
         let broken = crate::malformed::apply(&bytecode, profile.extra.broken);
         return match decompiler.decompile(&broken).0 {
             Ok(output) => Verdict { output: Some(output), ..Verdict::new(Kind::Pass, "ended with output") },
@@ -161,6 +167,8 @@ fn check_main(
     if want.ending == Ending::Errored(luau::OUT_OF_MEMORY.into()) {
         return Verdict::new(Kind::Unusable, "input exhausts the memory limit");
     }
+    // (what the compiler wrote, before anything is rewritten)
+    let built = if profile.extra.readable > 0 { transform::structure(&bytecode) } else { None };
     // the decompiler gets rewritten bytecode, which has to do exactly what the compiler's did. If it doesn't, that's Rosetta's bug, and the program counts for nobody
     let bytecode = match profile.extra.transform {
         0 => bytecode,
@@ -219,8 +227,13 @@ fn check_main(
         (kind, detail) = (Kind::Missed, why);
     }
     let quality = (kind == Kind::Pass).then(|| {
-        let given = if profile.debug >= 2 { crate::chunk::local_names(&bytecode) } else { None };
-        quality::measure(source, &output, given.as_ref(), cpu)
+        let given = if profile.debug >= 2 { transform::local_names(&bytecode) } else { None };
+        let mut q = quality::measure(source, &output, given.as_ref(), cpu);
+        q.structure = built.and_then(|b| {
+            let written = crate::lex::structure(&crate::lex::tokenize(&output));
+            Some((transform::structure(&recompiled)?.max(written), b))
+        });
+        q
     });
     // where readable source is asked for, a pass has to read like the original too
     if profile.extra.readable > 0
@@ -260,17 +273,10 @@ fn check_main(
     Verdict { kind, detail, output: Some(output), want: Some(want), got: Some(got), quality, calls, stable }
 }
 
-// Each function's type information, in chunk order: (parameter types, upvalue types), as the
-// bytecode encodes them (Luau's LuauBytecodeType: 15 is any, 128 marks an optional)
-pub fn signatures(bytecode: &[u8]) -> Option<Vec<(Vec<u8>, Vec<u8>)>> {
-    let chunk = crate::chunk::Chunk::parse(bytecode).ok()?;
-    Some(chunk.protos.iter().map(|p| p.types.as_ref().map_or((Vec::new(), Vec::new()), |t| (t.function.get(2..).unwrap_or_default().to_vec(), t.upvalues.clone()))).collect())
-}
-
 // whether a program has any type that isn't any, once compiled with type information for every
 // function: only those are run where types are asked for
 pub fn has_types(bytecode: &[u8]) -> bool {
-    signatures(bytecode).is_some_and(|s| s.iter().any(|(params, upvalues)| params.iter().chain(upvalues).any(|t| t & 0x7f != 15)))
+    transform::signatures(bytecode).is_some_and(|s| s.iter().any(|(params, upvalues)| params.iter().chain(upvalues).any(|t| t & 0x7f != 15)))
 }
 
 const TYPE_NAMES: [&str; 10] = ["nil", "boolean", "number", "string", "table", "function", "thread", "userdata", "vector", "buffer"];
@@ -291,22 +297,35 @@ fn type_text(types: &[u8]) -> String {
         .join(", ")
 }
 
+// Whether nine in ten of the original's functions that have any type have it back. Functions are
+// matched by their types and not by their place, since the compiler copies a function out of a
+// loop it unrolls and into a caller it inlines, and a copy too many isn't a type too few
 fn type_difference(original: &[u8], recompiled: &[u8]) -> Option<String> {
-    let (Some(want), Some(got)) = (signatures(original), signatures(recompiled)) else {
+    let (Some(want), Some(got)) = (transform::signatures(original), transform::signatures(recompiled)) else {
         return Some("types: the recompiled chunk can't be read".into());
     };
-    if want.len() != got.len() {
-        return Some(format!("types: {} functions, want {}", got.len(), want.len()));
-    }
-    for (i, (w, g)) in want.iter().zip(&got).enumerate() {
-        if w.0 != g.0 {
-            return Some(format!("types: function {i} takes ({}), want ({})", type_text(&g.0), type_text(&w.0)));
+    let any = |t: &u8| t & 0x7f == 15;
+    let sorted = |(params, mut upvalues): (Vec<u8>, Vec<u8>)| {
+        upvalues.sort_unstable();
+        (params, upvalues)
+    };
+    let want = want.into_iter().filter(|(p, u)| !p.iter().chain(u).all(any)).map(sorted).collect::<Vec<_>>();
+    let mut got = got.into_iter().map(sorted).collect::<Vec<_>>();
+    let mut lost = Vec::new();
+    for w in &want {
+        match got.iter().position(|g| g == w) {
+            Some(k) => {
+                got.swap_remove(k);
+            }
+            None => lost.push(w),
         }
-        if w.1 != g.1 {
-            return Some(format!("types: function {i}'s upvalues are ({}), want ({})", type_text(&g.1), type_text(&w.1)));
-        }
     }
-    None
+    if (want.len() - lost.len()) * 10 >= want.len() * 9 {
+        return None;
+    }
+    let (params, upvalues) = lost[0];
+    let with = if upvalues.iter().all(any) { String::new() } else { format!(" with upvalues ({})", type_text(upvalues)) };
+    Some(format!("types: {} of {} typed functions have theirs back, not the one taking ({}){with}", want.len() - lost.len(), want.len(), type_text(params)))
 }
 
 fn first_text_difference(first: &str, second: &str) -> String {

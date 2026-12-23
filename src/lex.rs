@@ -233,7 +233,8 @@ impl<'a> Lexer<'a> {
 #[derive(Clone, Copy, PartialEq, Debug)]
 enum Frame {
     Function,
-    If,
+    // after_else: the first thing in another if's else
+    If { after_else: bool },
     // while/for, until its do
     Loop { body: bool },
     Do,
@@ -261,12 +262,16 @@ pub struct Nesting {
     // blocks open around each token; a block's opening and closing keywords count as outside it
     pub depth: Vec<usize>,
     pub max: usize,
+    // ifs that are all there is in an else: `else if x then ... end end`, which is an elseif
+    // written the long way
+    pub else_ifs: usize,
 }
 
 pub fn nesting(tokens: &[Token]) -> Nesting {
     let mut stack: Vec<Frame> = Vec::new();
     let mut depth = Vec::with_capacity(tokens.len());
     let mut max = 0;
+    let mut else_ifs = 0;
     let mut owned_by_expr_if = false;
     let blocks = |stack: &[Frame]| stack.iter().filter(|f| **f != Frame::ExprIf).count();
     for (i, t) in tokens.iter().enumerate() {
@@ -277,7 +282,7 @@ pub fn nesting(tokens: &[Token]) -> Nesting {
                 "function" => stack.push(Frame::Function),
                 "if" => {
                     let prev = i.checked_sub(1).map(|p| &tokens[p]);
-                    stack.push(if ends_statement(prev, owned_by_expr_if) { Frame::If } else { Frame::ExprIf });
+                    stack.push(if ends_statement(prev, owned_by_expr_if) { Frame::If { after_else: prev.is_some_and(|p| p.kw("else")) } } else { Frame::ExprIf });
                 }
                 "then" | "elseif" => {
                     owned_by_expr_if = stack.last() == Some(&Frame::ExprIf);
@@ -303,7 +308,13 @@ pub fn nesting(tokens: &[Token]) -> Nesting {
                 },
                 "repeat" => stack.push(Frame::Repeat),
                 "end" | "until" => {
-                    while stack.pop() == Some(Frame::ExprIf) {}
+                    let mut closed = stack.pop();
+                    while closed == Some(Frame::ExprIf) {
+                        closed = stack.pop();
+                    }
+                    if closed == Some(Frame::If { after_else: true }) && tokens.get(i + 1).is_some_and(|n| n.kw("end")) {
+                        else_ifs += 1;
+                    }
                     at = blocks(&stack);
                 }
                 _ => {}
@@ -312,7 +323,29 @@ pub fn nesting(tokens: &[Token]) -> Nesting {
         max = max.max(blocks(&stack));
         depth.push(at);
     }
-    Nesting { depth, max }
+    Nesting { depth, max, else_ifs }
+}
+
+// The same count of a program's parts as bytecode::structure's, from its source
+pub fn structure(tokens: &[Token]) -> crate::bytecode::Structure {
+    let mut s = crate::bytecode::Structure::default();
+    for (i, t) in tokens.iter().enumerate() {
+        if t.kw("for") {
+            // up to its = or in, past any types
+            match tokens[i..].iter().find(|t| t.op("=") || t.kw("in")) {
+                Some(t) if t.kw("in") => s.generic += 1,
+                _ => s.numeric += 1,
+            }
+        } else if t.kw("function") {
+            s.functions += 1;
+        } else if t.op(":")
+            && tokens.get(i + 1).is_some_and(|n| n.kind == Kind::Name)
+            && tokens.get(i + 2).is_some_and(|n| n.op("(") || n.op("{") || n.kind == Kind::Str)
+        {
+            s.methods += 1;
+        }
+    }
+    s
 }
 
 // The name tokens a program declares: locals, local functions, parameters, loop variables, in
@@ -430,6 +463,17 @@ mod tests {
     fn declared_names() {
         let src = "local a, b: {number} = 1\nlocal function f(x, y: string, ...) end\nfor k, _ in t do end\nfunction M.g(self) end\nlocal c: number\nprint(c)";
         assert_eq!(declared(&tokenize(src)).iter().map(|t| t.text).collect::<Vec<_>>(), ["a", "b", "f", "x", "y", "k", "self", "c"]);
+    }
+
+    #[test]
+    fn long_way_elseifs() {
+        let count = |s: &str| nesting(&tokenize(s)).else_ifs;
+        assert_eq!(count("if a then b() else if c then d() end end"), 1);
+        assert_eq!(count("if a then b() else if c then d() else if e then f() end end end"), 2);
+        assert_eq!(count("if a then b() elseif c then d() end"), 0);
+        assert_eq!(count("if a then b() else if c then d() end g() end"), 0);
+        assert_eq!(count("local x = if a then b else if c then d else e"), 0);
+        assert_eq!(count("if a then b() else local y = if c then d else e if y then f() end end"), 0);
     }
 
     #[test]

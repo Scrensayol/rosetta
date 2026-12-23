@@ -1190,6 +1190,94 @@ fn relocate(p: &mut Proto, ins: &[Ins], starts: &HashMap<usize, usize>, size: us
     Ok(())
 }
 
+// The code of a chunk that can run: each function reached from the main one's start, along every
+// jump and into every function that's created there, with which of its instructions are. The
+// compiler leaves functions nothing creates and code nothing reaches in the chunk, and a
+// decompiler owes nobody those
+fn reachable(chunk: &Chunk) -> Option<Vec<(usize, Func, Vec<bool>)>> {
+    let mut seen = vec![false; chunk.protos.len()];
+    let mut todo = vec![chunk.main as usize];
+    let mut out = Vec::new();
+    while let Some(id) = todo.pop() {
+        if std::mem::replace(seen.get_mut(id)?, true) {
+            continue;
+        }
+        let p = &chunk.protos[id];
+        let f = decode(p).ok()?;
+        let mut reached = vec![false; f.ins.len()];
+        let mut at = vec![0];
+        while let Some(k) = at.pop() {
+            if k >= f.ins.len() || std::mem::replace(&mut reached[k], true) {
+                continue;
+            }
+            let i = &f.ins[k];
+            at.extend(i.target);
+            if !ends_block(i.op) {
+                at.push(k + 1);
+            }
+            let d = (i.word >> 16) as usize;
+            match i.op {
+                // NEWCLOSURE names a child of the function, DUPCLOSURE a constant
+                19 => todo.push(*p.children.get(d)? as usize),
+                64 => {
+                    let Constant::Closure(f) = p.constants.get(d)? else { return None };
+                    todo.push(*f as usize);
+                }
+                _ => {}
+            }
+        }
+        out.push((id, f, reached));
+    }
+    Some(out)
+}
+
+// What a program is built out of, over the code that can run
+pub fn structure(bytecode: &[u8]) -> Option<crate::bytecode::Structure> {
+    let chunk = Chunk::parse(bytecode).ok()?;
+    let mut s = crate::bytecode::Structure::default();
+    for (_, f, reached) in reachable(&chunk)? {
+        for (i, _) in f.ins.iter().zip(&reached).filter(|(_, r)| **r) {
+            match i.op {
+                op::FORNPREP => s.numeric += 1,
+                op::FORGPREP | op::FORGPREP_INEXT | op::FORGPREP_NEXT => s.generic += 1,
+                op::NAMECALL => s.methods += 1,
+                19 | 64 => s.functions += 1,
+                _ => {}
+            }
+        }
+    }
+    Some(s)
+}
+
+// Each function's type information, in chunk order, of the ones that can run: (parameter types,
+// upvalue types), as the bytecode encodes them (Luau's LuauBytecodeType: 15 is any, 128 marks an
+// optional)
+pub fn signatures(bytecode: &[u8]) -> Option<Vec<(Vec<u8>, Vec<u8>)>> {
+    let chunk = Chunk::parse(bytecode).ok()?;
+    let mut ids = reachable(&chunk)?.into_iter().map(|(id, ..)| id).collect::<Vec<_>>();
+    ids.sort_unstable();
+    let types = |id: usize| chunk.protos[id].types.as_ref();
+    Some(ids.into_iter().map(|id| types(id).map_or((Vec::new(), Vec::new()), |t| (t.function.get(2..).unwrap_or_default().to_vec(), t.upvalues.clone()))).collect())
+}
+
+// The names of the locals and upvalues in a chunk's debug info, of the ones code that can run is
+// in the range of (None: a version this can't read)
+pub fn local_names(bytecode: &[u8]) -> Option<std::collections::BTreeSet<String>> {
+    let chunk = Chunk::parse(bytecode).ok()?;
+    let mut names = std::collections::BTreeSet::new();
+    for (id, f, reached) in reachable(&chunk)? {
+        let Some(d) = &chunk.protos[id].debug else { continue };
+        let runs = |l: &&crate::chunk::LocalVar| f.starts.iter().any(|(&pc, &k)| reached[k] && (l.start as usize..l.end as usize).contains(&pc));
+        for id in d.locals.iter().filter(runs).map(|l| l.name).chain(d.upvalues.iter().copied()) {
+            // (string ids count from 1; 0 is no name)
+            if let Some(name) = (id as usize).checked_sub(1).and_then(|k| chunk.strings.get(k)) {
+                names.insert(String::from_utf8_lossy(name).into_owned());
+            }
+        }
+    }
+    Some(names)
+}
+
 // Rewrites a chunk at a level from 1 to LEVELS. A function the rewrite can't handle stays as
 // it was
 pub fn apply(bytecode: &[u8], level: u8) -> Result<Vec<u8>, String> {

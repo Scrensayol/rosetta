@@ -23,7 +23,7 @@ use crate::{
 
 pub const KINDS: u8 = 6;
 // Bump when a kind changes what it breaks: the malformed tier's fingerprint includes it
-pub const VERSION: &str = "malformed-1";
+pub const VERSION: &str = "malformed-2";
 
 pub fn apply(bytecode: &[u8], kind: u8) -> Vec<u8> {
     let mut seed: u64 = 0x9e37_79b9_7f4a_7c15 ^ kind as u64;

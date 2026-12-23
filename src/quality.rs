@@ -7,7 +7,10 @@ use std::{collections::BTreeSet, time::Duration};
 use serde::Serialize;
 use similar::{Algorithm, capture_diff_slices_deadline, get_diff_ratio};
 
-use crate::lex::{self, Kind, Token};
+use crate::{
+    bytecode::Structure,
+    lex::{self, Kind, Token},
+};
 
 #[derive(Clone, Debug)]
 pub struct Quality {
@@ -18,6 +21,13 @@ pub struct Quality {
     pub locals: (usize, usize),
     pub depth: (usize, usize),
     pub endless: (usize, usize),
+    // elseifs written as an if inside an else
+    pub else_ifs: (usize, usize),
+    // what the output and the original are built out of, only where readable source is asked for. The
+    // original's is what its bytecode has, since a loop the compiler unrolled was never seen. The
+    // output's is the more of what it says and what it compiles to: a loop still counts when the
+    // compiler unrolls it this time, and so does a helper it puts back that gets inlined again
+    pub structure: Option<(Structure, Structure)>,
     // original names the output declares, out of the ones the bytecode carries: only at debug level
     // 2, and not a local the compiler folded away, whose name nobody was given
     pub names: Option<(usize, usize)>,
@@ -53,11 +63,14 @@ pub fn measure(original: &str, output: &str, given: Option<&BTreeSet<String>>, c
         ((want.intersection(&have).count(), want.len()), lost)
     });
     let (names, lost) = names.unzip();
+    let (na, nb) = (lex::nesting(&a), lex::nesting(&b));
     Quality {
         similarity,
         tokens: (b.len(), a.len()),
         locals: (db.len(), da.len()),
-        depth: (lex::nesting(&b).max, lex::nesting(&a).max),
+        depth: (nb.max, na.max),
+        else_ifs: (nb.else_ifs, na.else_ifs),
+        structure: None,
         endless: (lex::endless_loops(&b), lex::endless_loops(&a)),
         names,
         lost: lost.unwrap_or_default(),
@@ -67,11 +80,12 @@ pub fn measure(original: &str, output: &str, given: Option<&BTreeSet<String>>, c
 
 // The readability tier's bar, which a pass there has to clear as well: output no more than half
 // again the original's size, no endless loops the original didn't have, nesting no more than two
-// deeper, at least half the original's token shape in order, and at debug level 2 nine in ten of
-// the original's local names back, of the ones the bytecode has. None is about style the
+// deeper, at least half the original's token shape in order, elseifs written as elseifs, nine in ten of
+// its for loops of each kind, method calls and functions still being that, and at debug level 2
+// nine in ten of its local names back, of the ones the bytecode has. None is about style the
 // original didn't choose: each is something a reader has to undo by hand
 // Bump when the bar moves: the readability tier's fingerprint includes it
-pub const READABLE_VERSION: &str = "readable-2: 1.5x tokens, endless, depth+2, 50% shape, 90% of the names given";
+pub const READABLE_VERSION: &str = "readable-3: 1.5x tokens, endless, depth+2, 50% shape, elseifs, 90% of loops, methods, functions and names that can run";
 
 pub fn readable(q: &Quality) -> Result<(), String> {
     let (out, orig) = q.tokens;
@@ -86,6 +100,21 @@ pub fn readable(q: &Quality) -> Result<(), String> {
     }
     if q.similarity < 0.5 {
         return Err(format!("readability: {:.0}% of the original's shape", q.similarity * 100.0));
+    }
+    if q.else_ifs.0 > q.else_ifs.1 {
+        return Err(format!("readability: {} elseifs written as an if in an else, the original has {}", q.else_ifs.0, q.else_ifs.1));
+    }
+    if let Some((out, orig)) = q.structure {
+        for (what, have, want) in [
+            ("numeric for loops", out.numeric, orig.numeric),
+            ("for-in loops", out.generic, orig.generic),
+            ("method calls", out.methods, orig.methods),
+            ("functions", out.functions, orig.functions),
+        ] {
+            if have * 10 < want * 9 {
+                return Err(format!("readability: {have} of the original's {want} {what}"));
+            }
+        }
     }
     if let Some((have, want)) = q.names
         && have * 10 < want * 9
