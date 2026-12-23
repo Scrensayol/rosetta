@@ -254,6 +254,297 @@ fn loads_a(o: u8) -> bool {
     matches!(o, op::MOVE | 7 | 9 | GETIMPORT | 13 | 15 | 17 | op::LOADK | 66)
 }
 
+#[derive(Clone, Copy, Default, PartialEq, Eq)]
+struct RegSet([u64; 4]);
+
+impl RegSet {
+    const ALL: RegSet = RegSet([u64::MAX; 4]);
+
+    fn set(&mut self, r: u8) {
+        self.0[(r >> 6) as usize] |= 1u64 << (r & 63);
+    }
+
+    fn set_range(&mut self, start: u8, end_excl: usize) {
+        for r in start as usize..end_excl.min(256) {
+            self.set(r as u8);
+        }
+    }
+
+    fn clear_above(&mut self, a: u8) {
+        for r in (a as usize + 1)..256 {
+            self.0[r >> 6] &= !(1u64 << (r & 63));
+        }
+    }
+
+    fn union(self, other: RegSet) -> RegSet {
+        RegSet([self.0[0] | other.0[0], self.0[1] | other.0[1], self.0[2] | other.0[2], self.0[3] | other.0[3]])
+    }
+
+    fn intersect(self, other: RegSet) -> RegSet {
+        RegSet([self.0[0] & other.0[0], self.0[1] & other.0[1], self.0[2] & other.0[2], self.0[3] & other.0[3]])
+    }
+
+    fn minus(self, other: RegSet) -> RegSet {
+        RegSet([self.0[0] & !other.0[0], self.0[1] & !other.0[1], self.0[2] & !other.0[2], self.0[3] & !other.0[3]])
+    }
+
+    fn is_subset_of(self, other: RegSet) -> bool {
+        self.minus(other) == RegSet::default()
+    }
+}
+
+fn call_results(i: &Ins) -> RegSet {
+    let mut w = RegSet::default();
+    if i.c() > 1 {
+        w.set_range(i.a(), i.a() as usize + i.c() as usize - 1);
+    }
+    w
+}
+
+// (registers read, registers definitely written) for one instruction
+fn reg_effects(i: &Ins, max_stack: usize) -> (RegSet, RegSet) {
+    let (mut r, mut w) = (RegSet::default(), RegSet::default());
+    let (o, a, b, c) = (i.op, i.a(), i.b(), i.c());
+    match o {
+        op::NOP | 1 | op::JUMP | op::JUMPBACK | op::PREPVARARGS | op::JUMPX | op::COVERAGE | op::FASTCALL | op::FASTPCALL | CLOSEUPVALS => {}
+        op::LOADNIL | op::LOADB | op::LOADN | op::LOADK | 7 | 9 | GETIMPORT | NEWCLOSURE | NEWTABLE | DUPTABLE | DUPCLOSURE | 66 => {
+            w.set(a);
+        }
+        op::MOVE | 15 | 17 | 39..=44 | 47 | 48 | op::NOT | 51 | 52 | op::IDIVK => {
+            r.set(b);
+            w.set(a);
+        }
+        8 | SETUPVAL | op::JUMPIF | op::JUMPIFNOT | 77..=80 => {
+            r.set(a);
+        }
+        13 | 33..=38 | 45 | 46 | op::IDIV => {
+            r.set(b);
+            r.set(c);
+            w.set(a);
+        }
+        14 => {
+            r.set(a);
+            r.set(b);
+            r.set(c);
+        }
+        16 | 18 => {
+            r.set(a);
+            r.set(b);
+        }
+        NAMECALL => {
+            r.set(b);
+            w.set_range(a, a as usize + 2);
+        }
+        op::CALL => {
+            r.set(a);
+            if b == 0 {
+                r.set_range(a.saturating_add(1), max_stack);
+            } else if b > 1 {
+                r.set_range(a.saturating_add(1), a as usize + b as usize);
+            }
+            w = call_results(i);
+        }
+        op::RETURN => {
+            if b == 0 {
+                r.set_range(a, max_stack);
+            } else if b > 1 {
+                r.set_range(a, a as usize + b as usize - 1);
+            }
+        }
+        27..=32 => {
+            r.set(a);
+            if let Some(aux) = i.aux {
+                r.set(aux as u8);
+            }
+        }
+        op::CONCAT => {
+            r.set_range(b, c as usize + 1);
+            w.set(a);
+        }
+        op::SETLIST => {
+            r.set(a);
+            if c == 0 {
+                r.set_range(b, max_stack);
+            } else if c > 1 {
+                r.set_range(b, b as usize + c as usize - 1);
+            }
+        }
+        op::FORNPREP | op::FORNLOOP => {
+            r.set_range(a, a as usize + 3);
+            w.set(a.saturating_add(2));
+        }
+        op::FORGLOOP => {
+            r.set_range(a, a as usize + 3);
+            let nvars = (i.aux.unwrap_or(1) & 0xff) as usize;
+            w.set(a.saturating_add(2));
+            w.set_range(a.saturating_add(3), a as usize + 3 + nvars);
+        }
+        op::FORGPREP | op::FORGPREP_INEXT | op::FORGPREP_NEXT => {
+            r.set_range(a, a as usize + 3);
+        }
+        op::GETVARARGS => {
+            if b > 1 {
+                w.set_range(a, a as usize + b as usize - 1);
+            }
+        }
+        op::CAPTURE => {
+            if a <= 1 {
+                r.set(b);
+            }
+        }
+        op::SUBRK | op::DIVRK => {
+            r.set(c);
+            w.set(a);
+        }
+        op::FASTCALL1 | op::FASTCALL2K => {
+            r.set(b);
+        }
+        op::FASTCALL2 => {
+            r.set(b);
+            if let Some(aux) = i.aux {
+                r.set(aux as u8);
+            }
+        }
+        op::FASTCALL3 => {
+            r.set(b);
+            if let Some(aux) = i.aux {
+                r.set((aux & 0xff) as u8);
+                r.set(((aux >> 8) & 0xff) as u8);
+            }
+        }
+        _ => {
+            r.set_range(0, max_stack);
+        }
+    }
+    (r, w)
+}
+
+fn succs(ins: &[Ins], i: usize) -> [Option<usize>; 2] {
+    let n = ins.len();
+    let next = (i + 1 < n).then_some(i + 1);
+    let o = ins[i].op;
+    match o {
+        op::RETURN => [None, None],
+        op::JUMP | op::JUMPBACK | op::JUMPX | op::FORGPREP | op::FORGPREP_INEXT | op::FORGPREP_NEXT => [ins[i].target, None],
+        op::LOADB => [if ins[i].c() != 0 { ins[i].target } else { next }, None],
+        op::FASTCALL | op::FASTCALL1 | op::FASTCALL2 | op::FASTCALL2K | op::FASTCALL3 | op::FASTPCALL => {
+            let skip = ins[i].target.and_then(|t| (t + 1 < n).then_some(t + 1));
+            [next, skip]
+        }
+        _ if jump_field(o).is_some() => [next, ins[i].target],
+        _ => [next, None],
+    }
+}
+
+// Registers that may be read before being redefined along some path starting at each instruction.
+fn compute_live_in(ins: &[Ins], max_stack: usize) -> Vec<RegSet> {
+    let n = ins.len();
+    let effects: Vec<(RegSet, RegSet)> = ins.iter().map(|i| reg_effects(i, max_stack)).collect();
+    let mut live_in = vec![RegSet::default(); n];
+    let mut changed = true;
+    while changed {
+        changed = false;
+        for i in (0..n).rev() {
+            let mut out = RegSet::default();
+            if matches!(ins[i].op, op::FASTCALL | op::FASTCALL1 | op::FASTCALL2 | op::FASTCALL2K | op::FASTCALL3 | op::FASTPCALL) {
+                if i + 1 < n {
+                    out = out.union(live_in[i + 1]);
+                }
+                if let Some(t) = ins[i].target
+                    && t + 1 < n
+                {
+                    // Taking the fast path writes the target CALL's result registers before resuming at t + 1
+                    out = out.union(live_in[t + 1].minus(call_results(&ins[t])));
+                }
+            } else {
+                for s in succs(ins, i).into_iter().flatten() {
+                    out = out.union(live_in[s]);
+                }
+            }
+            let (r, w) = effects[i];
+            let next_in = r.union(out.minus(w));
+            if next_in != live_in[i] {
+                live_in[i] = next_in;
+                changed = true;
+            }
+        }
+    }
+    live_in
+}
+
+// Registers guaranteed to hold a value written inside this function (and not clobbered by a later
+// CALL's frame above CALL.A) on every path reaching each instruction.
+fn compute_defined_before(ins: &[Ins], num_params: u8, max_stack: usize) -> Vec<RegSet> {
+    let n = ins.len();
+    if n == 0 {
+        return Vec::new();
+    }
+    let effects: Vec<(RegSet, RegSet)> = ins.iter().map(|i| reg_effects(i, max_stack)).collect();
+    let mut def_in = vec![RegSet::ALL; n];
+    let mut reached = vec![false; n];
+    let mut entry = RegSet::default();
+    entry.set_range(0, num_params as usize);
+    def_in[0] = entry;
+    reached[0] = true;
+
+    let mut changed = true;
+    while changed {
+        changed = false;
+        for i in 0..n {
+            if !reached[i] {
+                continue;
+            }
+            let cur = def_in[i];
+            let o = ins[i].op;
+            let mut fall = cur;
+            if o == op::CALL {
+                // LOP_CALL runs the callee frame on caller_base[A+1..] and never zeroes it on return
+                fall.clear_above(ins[i].a());
+            } else if o == op::FORGLOOP {
+                // LOP_FORGLOOP invokes the iterator at caller_base[A+3..]
+                fall.clear_above(ins[i].a().saturating_add(2));
+            }
+            fall = fall.union(effects[i].1);
+
+            let mut feed = |dst: usize, val: RegSet| {
+                if !reached[dst] {
+                    reached[dst] = true;
+                    def_in[dst] = val;
+                    changed = true;
+                } else {
+                    let merged = def_in[dst].intersect(val);
+                    if merged != def_in[dst] {
+                        def_in[dst] = merged;
+                        changed = true;
+                    }
+                }
+            };
+
+            if matches!(o, op::FASTCALL | op::FASTCALL1 | op::FASTCALL2 | op::FASTCALL2K | op::FASTCALL3 | op::FASTPCALL) {
+                if i + 1 < n {
+                    feed(i + 1, fall);
+                }
+                if let Some(t) = ins[i].target
+                    && t + 1 < n
+                {
+                    let skip_val = cur.union(call_results(&ins[t]));
+                    feed(t + 1, skip_val);
+                }
+            } else {
+                for s in succs(ins, i).into_iter().flatten() {
+                    feed(s, fall);
+                }
+            }
+        }
+    }
+    for i in 0..n {
+        if !reached[i] {
+            def_in[i] = RegSet::default();
+        }
+    }
+    def_in
+}
+
 // for each function, the upvalues it writes or hands on to a closure of its own. A capture by
 // value can't be written: SETUPVAL takes the upvalue to be a reference without checking
 fn written_upvalues(protos: &[Proto]) -> Vec<Vec<bool>> {
@@ -290,6 +581,9 @@ fn spoof_proto(strings: &mut Vec<Vec<u8>>, p: &mut Proto, written: &[Vec<bool>],
         }
     }
     let mut touched = vec![false; n];
+    let max_stack = p.max_stack as usize;
+    let mut live_in = if level >= 3 && !off("skips") { Some(compute_live_in(&ins, max_stack)) } else { None };
+    let mut def_before = if level >= 3 && !off("skips") { Some(compute_defined_before(&ins, p.num_params, max_stack)) } else { None };
 
     // levels 1 to 3: the fast calls
     for k in 0..n {
@@ -358,12 +652,30 @@ fn spoof_proto(strings: &mut Vec<Vec<u8>>, p: &mut Proto, written: &[Vec<bool>],
                 x += 1;
             }
             if !found.is_empty() {
+                // Reject skips that leave any live register after `to` undefined or clobbered by a
+                // prior CALL's stack frame, which would read cross-frame VM stack residue.
+                if let (Some(live), Some(defs)) = (live_in.as_ref(), def_before.as_ref()) {
+                    let at_k = defs[k];
+                    found.retain(|&to| {
+                        let need = live.get(to + 1).copied().unwrap_or_default();
+                        let have = at_k.union(call_results(&ins[to]));
+                        need.is_subset_of(have)
+                    });
+                }
+            }
+            if !found.is_empty() {
                 let to = *rng.pick(&found);
                 if std::env::var_os("ROSETTA_TRACE_SPOOF").is_some() {
                     eprintln!("skip {k} {o}: {call} -> {to}: {:?}", (k..=to).map(|j| ins[j].op).collect::<Vec<_>>());
                 }
                 ins[k].target = Some(to);
                 counts.skips += 1;
+                if live_in.is_some() {
+                    live_in = Some(compute_live_in(&ins, max_stack));
+                }
+                if def_before.is_some() {
+                    def_before = Some(compute_defined_before(&ins, p.num_params, max_stack));
+                }
             }
         }
     }
@@ -492,4 +804,48 @@ pub fn apply_counted(bytecode: &[u8], level: u8) -> Result<(Vec<u8>, Counts), St
         }
     }
     Ok((chunk.write(), counts))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::luau::{self, Profile};
+
+    #[test]
+    fn skips_never_expose_uninitialized_or_call_clobbered_registers() {
+        let src = r#"
+local function f(x)
+    local a = math.abs(x)
+    local b = math.floor(a + 1.5)
+    local c = tostring(b)
+    print(a, b, c)
+    local d = math.sqrt(x * x + 1)
+    local e = math.ceil(d)
+    return d, e, c
+end
+print(f(-3.5))
+"#;
+        for profile in Profile::ALL {
+            let bc = luau::compile(src, profile).unwrap();
+            let (spoofed, _) = apply_counted(&bc, 4).unwrap();
+            let chunk = Chunk::parse(&spoofed).unwrap();
+            for p in &chunk.protos {
+                let Ok(Func { ins, .. }) = decode(p) else { continue };
+                let live = compute_live_in(&ins, p.max_stack as usize);
+                let defs = compute_defined_before(&ins, p.num_params, p.max_stack as usize);
+                for (k, i) in ins.iter().enumerate() {
+                    if matches!(i.op, op::FASTCALL1 | op::FASTCALL2 | op::FASTCALL2K | op::FASTCALL3)
+                        && let Some(to) = i.target
+                        && to + 1 < ins.len()
+                    {
+                        let have = defs[k].union(call_results(&ins[to]));
+                        assert!(
+                            live[to + 1].is_subset_of(have),
+                            "{profile}: skip {k} -> {to} exposes undefined register(s)",
+                        );
+                    }
+                }
+            }
+        }
+    }
 }
