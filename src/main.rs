@@ -10,7 +10,6 @@ mod limits;
 mod luau;
 mod malformed;
 mod mutate;
-mod obfuscate;
 mod quality;
 mod reduce;
 mod rng;
@@ -97,7 +96,7 @@ enum Command {
         /// name=command, as for check
         #[arg(long = "decompiler")]
         decompilers: Vec<String>,
-        #[arg(long, value_enum, default_value = "quick")]
+        #[arg(long, value_enum, default_value = "correct")]
         tier: bench::Tier,
         /// name=version, shown with that decompiler's result. Repeat for each
         #[arg(long = "version")]
@@ -153,7 +152,7 @@ enum Command {
     /// Check the transform tier without a decompiler: every program's bytecode reads and writes
     /// back byte for byte, and rewritten at every level still prints what it printed
     TransformCheck {
-        #[arg(long, value_enum, default_value = "quick")]
+        #[arg(long, value_enum, default_value = "correct")]
         tier: bench::Tier,
         /// Failures to print
         #[arg(long, default_value = "20")]
@@ -161,19 +160,6 @@ enum Command {
         /// Only programs with this name
         #[arg(long)]
         only: Option<String>,
-    },
-    /// Check the obfuscated tier without a decompiler: how many programs survive obfuscation at
-    /// each level still doing what they did
-    ObfuscateCheck {
-        /// Programs left out to print
-        #[arg(long, default_value = "20")]
-        show: usize,
-        /// Only programs with this name
-        #[arg(long)]
-        only: Option<String>,
-        /// Only this level
-        #[arg(long)]
-        level: Option<u8>,
     },
     /// Check the spoof tier without a decompiler: spoofing is deterministic, its bytecode reads and
     /// runs, and how often the lies change what a program does
@@ -188,6 +174,21 @@ enum Command {
         #[arg(long)]
         level: Option<u8>,
     },
+    /// Check a tier's grading without a decompiler: getting a program's own source back has to pass
+    PerfectCheck {
+        /// Every tier but malformed when left out
+        #[arg(long, value_enum)]
+        tier: Option<bench::Tier>,
+        /// Failures to print
+        #[arg(long, default_value = "20")]
+        show: usize,
+        /// Only programs with this name
+        #[arg(long)]
+        only: Option<String>,
+    },
+    /// Print the hash of this suite's private seed, to publish before its first result
+    #[command(hide = true)]
+    PrivateKey,
     /// Run a bytecode file with Rosetta's Luau and print what it prints
     #[command(hide = true)]
     Run {
@@ -199,15 +200,6 @@ enum Command {
     /// Write the limits section's programs into a directory, to check or reproduce them
     #[command(hide = true)]
     Limits { dir: PathBuf },
-    /// Print a .luau file (or a seed's program) the way the obfuscated tier gives it to the
-    /// compiler: lowered to Lua 5.1, then obfuscated at --level (0 only lowers it)
-    Obfuscate {
-        input: String,
-        #[arg(long, default_value_t = 1)]
-        level: u8,
-        #[arg(long, value_enum, default_value = "full")]
-        grammar: Grammar,
-    },
     /// Recompile fidelity on real scripts (Roblox-encoded bytecode, as an executor dumps it):
     /// decompiled, recompiled, and the recompiled chunk's shape set beside the original's. A score
     /// only: nothing runs
@@ -405,24 +397,14 @@ fn main() -> ExitCode {
             if ok { ExitCode::SUCCESS } else { ExitCode::FAILURE }
         }
         Command::TransformCheck { tier, show, only } => bench::transform_check(tier, show, only.as_deref()),
-        Command::SpoofCheck { show, only, level } => bench::spoof_check(show, only.as_deref(), level),
-        Command::ObfuscateCheck { show, only, level } => bench::obfuscate_check(show, only.as_deref(), level),
-        Command::Obfuscate { input, level, grammar } => {
-            let source = match input.strip_prefix("seed").and_then(|n| n.parse().ok()) {
-                Some(seed) => generator::generate(seed, grammar).render(),
-                None => fs::read_to_string(&input).expect("read input"),
-            };
-            match if level == 0 { obfuscate::lower(&source) } else { obfuscate::apply(&source, level) } {
-                Ok(text) => {
-                    print!("{text}");
-                    ExitCode::SUCCESS
-                }
-                Err(e) => {
-                    eprintln!("{e}");
-                    ExitCode::FAILURE
-                }
-            }
+        Command::PerfectCheck { tier, show, only } => {
+            let tiers = tier.map_or(vec![bench::Tier::Correct, bench::Tier::Hostile, bench::Tier::Recovery], |t| vec![t]);
+            // (every tier is run, whatever the one before it did)
+            let failed = tiers.into_iter().filter(|&t| bench::perfect_check(t, show, only.as_deref()) != ExitCode::SUCCESS).count();
+            if failed == 0 { ExitCode::SUCCESS } else { ExitCode::FAILURE }
         }
+        Command::PrivateKey => bench::print_commitment(),
+        Command::SpoofCheck { show, only, level } => bench::spoof_check(show, only.as_deref(), level),
         Command::Compile { input, profile, grammar, output } => {
             let Some(profile) = Profile::parse(&profile) else {
                 eprintln!("profiles look like O1g1");
@@ -751,7 +733,7 @@ fn run(common: &Common, cases: Vec<Case>, reduce: bool, generator_version: &str)
     let decompiler_count = decompilers.len();
     let jobs = cases
         .iter()
-        .flat_map(|case| profiles.iter().flat_map(move |p| (0..decompiler_count).map(move |d| (case, Profile { extra: Extra { transform: p.extra.transform, obfuscate: p.extra.obfuscate, env: p.extra.env, broken: p.extra.broken, typed: p.extra.typed, compiler: p.extra.compiler, readable: p.extra.readable, spoof: p.extra.spoof, type_info: p.extra.type_info.max(case.extra.type_info), ..case.extra }, ..*p }, d))))
+        .flat_map(|case| profiles.iter().flat_map(move |p| (0..decompiler_count).map(move |d| (case, p.with_program(case.extra), d))))
         .collect::<Vec<_>>();
     let started = std::time::Instant::now();
     let results = jobs

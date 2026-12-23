@@ -36,7 +36,8 @@ pub struct Proto {
     pub lines: Option<Vec<i32>>,
     pub debug: Option<Debug>,
     pub feedback: Vec<Feedback>,
-    pub cost: Option<u32>,
+    // (64 bits: a big function's goes past 32)
+    pub cost: Option<u64>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -119,10 +120,14 @@ impl Reader<'_> {
     }
 
     fn varint(&mut self) -> Result<u32, String> {
-        let mut value = 0u32;
-        for shift in (0..35).step_by(7) {
+        u32::try_from(self.varint64()?).map_err(|_| "varint too long".into())
+    }
+
+    fn varint64(&mut self) -> Result<u64, String> {
+        let mut value = 0u64;
+        for shift in (0..70).step_by(7) {
             let byte = self.u8()?;
-            value |= ((byte & 0x7f) as u32) << shift;
+            value |= ((byte & 0x7f) as u64) << shift;
             if byte & 0x80 == 0 {
                 return Ok(value);
             }
@@ -131,7 +136,11 @@ impl Reader<'_> {
     }
 }
 
-fn varint(out: &mut Vec<u8>, mut v: u32) {
+fn varint(out: &mut Vec<u8>, v: u32) {
+    varint64(out, v as u64)
+}
+
+fn varint64(out: &mut Vec<u8>, mut v: u64) {
     loop {
         let byte = (v & 0x7f) as u8;
         v >>= 7;
@@ -311,7 +320,7 @@ impl Proto {
                 k => return Err(format!("feedback slot kind {k} isn't supported")),
             });
         }
-        let cost = if flags & LPF_INLINABLE != 0 { Some(r.varint()?) } else { None };
+        let cost = if flags & LPF_INLINABLE != 0 { Some(r.varint64()?) } else { None };
         Ok(Proto { max_stack, num_params, num_upvalues, is_vararg, flags, types, code, constants, children, line_defined, debug_name, lines, debug, feedback, cost })
     }
 
@@ -424,7 +433,7 @@ impl Proto {
             }
         }
         if self.flags & LPF_INLINABLE != 0 {
-            varint(&mut out, self.cost.unwrap_or(0));
+            varint64(&mut out, self.cost.unwrap_or(0));
         }
         out
     }

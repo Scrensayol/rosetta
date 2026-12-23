@@ -16,9 +16,6 @@ path = "src/main.rs"
 
 [dependencies]
 clap = { version = "4.5", features = ["derive"] }
-# lowers Luau to Lua 5.1 for the obfuscated tier (obfuscate.rs); pinned, since it decides what
-# every obfuscated program is
-darklua = "=0.19.0"
 libc = "0.2"
 # pinned: the Luau version decides what the reference programs compile to, so moving it
 # is a baseline change, not something a fresh resolve should do on its own
@@ -29,6 +26,7 @@ luau0-src = "=0.24.1"
 rayon = "1"
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1"
+sha2 = "0.10"
 similar = "2"
 tempfile = "3"
 

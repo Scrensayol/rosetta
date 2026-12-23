@@ -3,7 +3,6 @@ use serde::Serialize;
 use crate::{
     decompiler::Decompiler,
     luau::{self, Ending, Library, Observation, Profile},
-    obfuscate,
     quality::{self, Quality},
     transform,
 };
@@ -19,11 +18,21 @@ pub enum Kind {
     DecompileFailed,
     RecompileFailed,
     Mismatch,
+    // the output does what the original does, but what the profile also asks for didn't come back:
+    // the types, or source that reads like the original's
+    Missed,
+    // the suite doesn't run this program at this profile (see bench::not_run)
+    NotRun,
 }
 
 impl Kind {
     pub fn is_failure(self) -> bool {
-        matches!(self, Kind::DecompileFailed | Kind::RecompileFailed | Kind::Mismatch)
+        matches!(self, Kind::DecompileFailed | Kind::RecompileFailed | Kind::Mismatch | Kind::Missed)
+    }
+
+    // whether a round trip that ended this way counts at all
+    pub fn counts(self) -> bool {
+        !matches!(self, Kind::Unusable | Kind::NotRun)
     }
 }
 
@@ -44,7 +53,7 @@ pub struct Verdict {
 }
 
 impl Verdict {
-    fn new(kind: Kind, detail: impl Into<String>) -> Verdict {
+    pub fn new(kind: Kind, detail: impl Into<String>) -> Verdict {
         Verdict { kind, detail: detail.into(), output: None, want: None, got: None, quality: None, calls: None, stable: None }
     }
 }
@@ -84,14 +93,7 @@ fn check_sided(source: &str, library: Option<&Library>, profile: Profile, decomp
     let mut rewritten = Vec::new();
     let mut recompiled = Vec::new();
     for (name, text) in &modules {
-        let text = match profile.extra.obfuscate {
-            0 => text.clone(),
-            level => match obfuscate::apply(text, level) {
-                Ok(t) => t,
-                Err(e) => return Verdict::new(Kind::Unusable, format!("the obfuscator can't take module {name}: {e}")),
-            },
-        };
-        let bytecode = match luau::compile(&text, profile) {
+        let bytecode = match luau::compile(text, profile) {
             Ok(b) => b,
             Err(e) => return Verdict::new(Kind::Unusable, format!("module {name} doesn't compile: {e}")),
         };
@@ -137,25 +139,11 @@ fn check_main(
 ) -> Verdict {
     let want_run = |b: &[u8]| luau::with_modules(originals, || luau::run_env(b, library, profile.extra));
     let got_run = |b: &[u8]| luau::with_modules(recompiled_modules, || luau::run_env(b, library, profile.extra));
-    // the obfuscated tier: the original program sets what has to be printed, and the obfuscated
-    // one, which is what gets compiled and decompiled, has to print exactly that. If it doesn't,
-    // the obfuscator broke it, and it counts for nobody
-    let obfuscated;
-    let (source, original) = match profile.extra.obfuscate {
-        0 => (source, None),
-        level => match obfuscate::apply(source, level) {
-            Ok(text) => {
-                obfuscated = text;
-                (obfuscated.as_str(), Some(source))
-            }
-            Err(e) => return Verdict::new(Kind::Unusable, format!("the obfuscator can't take it: {e}")),
-        },
-    };
     let bytecode = match luau::compile(source, profile) {
         Ok(b) => b,
         Err(e) => return Verdict::new(Kind::Unusable, format!("input doesn't compile: {e}")),
     };
-    // the malformed tier: nothing right can come back from broken bytecode, so only how the
+    // broken bytecode: nothing right can come back from broken bytecode, so only how the
     // decompiler ends is graded. Ending on its own passes (a refusal or any output), a crash or
     // a timeout doesn't
     if profile.extra.broken > 0 {
@@ -170,20 +158,11 @@ fn check_main(
     if want.ending == Ending::TimedOut {
         return Verdict::new(Kind::Unusable, "input exhausts the step budget");
     }
-    if let Some(original) = original {
-        let reference = match luau::compile(original, profile) {
-            Ok(b) => want_run(&b),
-            Err(e) => return Verdict::new(Kind::Unusable, format!("input doesn't compile: {e}")),
-        };
-        if reference != want {
-            return Verdict::new(Kind::Unusable, format!("obfuscating changed what the program does: {}", first_difference(&reference, &want)));
-        }
-    }
     // where an allocation finally fails depends on temporaries no decompiler has to preserve
     if want.ending == Ending::Errored(luau::OUT_OF_MEMORY.into()) {
         return Verdict::new(Kind::Unusable, "input exhausts the memory limit");
     }
-    // the transform tier: the decompiler gets rewritten bytecode, which has to do exactly what
+    // rewritten bytecode: the decompiler gets rewritten bytecode, which has to do exactly what
     // the compiler's did. If it doesn't, that's Rosetta's bug, and the program counts for nobody
     let bytecode = match profile.extra.transform {
         0 => bytecode,
@@ -198,7 +177,7 @@ fn check_main(
             Err(e) => return Verdict::new(Kind::Unusable, format!("the transform can't read the bytecode: {e}")),
         },
     };
-    // the spoof tier: the hints lie on purpose, so what the program does is what the spoofed
+    // spoofed bytecode: the hints lie on purpose, so what the program does is what the spoofed
     // bytecode does, in the safe environment the VM goes by them in
     let (bytecode, want) = match profile.extra.spoof {
         0 => (bytecode, want),
@@ -234,19 +213,19 @@ fn check_main(
     };
     let got = got_run(&recompiled);
     let (mut kind, mut detail) = if got == want { (Kind::Pass, String::new()) } else { (Kind::Mismatch, first_difference(&want, &got)) };
-    // the typed tier: a pass has to bring the types back too
+    // where types are asked for, a pass has to bring them back too
     if kind == Kind::Pass
         && profile.extra.typed > 0
         && let Some(why) = type_difference(&bytecode, &recompiled)
     {
-        (kind, detail) = (Kind::Mismatch, why);
+        (kind, detail) = (Kind::Missed, why);
     }
     let quality = (kind == Kind::Pass).then(|| quality::measure(source, &output, profile.debug >= 2, cpu));
-    // the readability tier: a pass has to read like the original too
+    // where readable source is asked for, a pass has to read like the original too
     if profile.extra.readable > 0
         && let Some(Err(why)) = quality.as_ref().map(quality::readable)
     {
-        (kind, detail) = (Kind::Mismatch, why);
+        (kind, detail) = (Kind::Missed, why);
     }
     // calls that differ from run to run of the original itself (an order that comes from where
     // tables sit in memory) say nothing about the decompiler: those passes are left out of it
@@ -288,7 +267,7 @@ pub fn signatures(bytecode: &[u8]) -> Option<Vec<(Vec<u8>, Vec<u8>)>> {
 }
 
 // whether a program has any type that isn't any, once compiled with type information for every
-// function: the typed tier keeps only those
+// function: only those are run where types are asked for
 pub fn has_types(bytecode: &[u8]) -> bool {
     signatures(bytecode).is_some_and(|s| s.iter().any(|(params, upvalues)| params.iter().chain(upvalues).any(|t| t & 0x7f != 15)))
 }

@@ -49,7 +49,7 @@ pub mod spoof;
 
 pub const LEVELS: u8 = 7;
 // Bump when a rewrite changes: the hard tier's fingerprint includes it
-pub const VERSION: &str = "transform-7";
+pub const VERSION: &str = "transform-8";
 
 mod op {
     pub const NOP: u8 = 0;
@@ -92,7 +92,14 @@ mod op {
     pub const FORGPREP: u8 = 76;
     pub const IDIV: u8 = 81;
     pub const IDIVK: u8 = 82;
+    pub const CALLFB: u8 = 87;
     pub const FASTPCALL: u8 = 89;
+}
+
+// a call, with or without a feedback slot in its AUX word (from Luau 0.748, any call inside a
+// function whose arguments and results are counted has one)
+fn is_call(op: u8) -> bool {
+    matches!(op, op::CALL | op::CALLFB)
 }
 
 // BytecodeUtils.h's getOpLength: these carry an AUX word
@@ -127,10 +134,10 @@ fn ends_block(op: u8) -> bool {
     matches!(op, op::JUMP | op::JUMPBACK | op::JUMPX | op::RETURN)
 }
 
-// native calls, userdata fast paths, feedback slots and user-defined classes: Rosetta's compiler
-// settings never emit them, so they aren't modelled
+// native calls, userdata fast paths and user-defined classes: Rosetta's compiler settings never
+// emit them, so they aren't modelled
 fn unsupported(op: u8) -> bool {
-    op == 62 || (op >= 83 && op != op::FASTPCALL)
+    op == 62 || (op >= 83 && !matches!(op, op::CALLFB | op::FASTPCALL))
 }
 
 #[derive(Clone)]
@@ -289,8 +296,8 @@ fn spots(ins: &[Ins]) -> Spots {
         if open {
             writes[k] = false;
         }
-        let consumes = matches!(i.op, op::CALL if i.b() == 0) || matches!(i.op, op::RETURN if i.b() == 0) || matches!(i.op, op::SETLIST if i.c() == 0);
-        let produces = matches!(i.op, op::CALL if i.c() == 0) || matches!(i.op, op::GETVARARGS if i.b() == 0);
+        let consumes = (is_call(i.op) && i.b() == 0) || matches!(i.op, op::RETURN if i.b() == 0) || matches!(i.op, op::SETLIST if i.c() == 0);
+        let produces = (is_call(i.op) && i.c() == 0) || matches!(i.op, op::GETVARARGS if i.b() == 0);
         if consumes {
             open = false;
         }
@@ -407,7 +414,7 @@ fn reg_fields(i: &Ins) -> (Vec<u32>, Vec<u32>, Option<(u8, i32)>) {
         _ => {}
     }
     let range = match o {
-        op::CALL => {
+        op::CALL | op::CALLFB => {
             let (b, c) = (i.b() as i32, i.c() as i32);
             if b == 0 || c == 0 { Some((i.a(), -1)) } else { Some((i.a(), (b - 1).max(c - 1) + 1)) }
         }
@@ -490,7 +497,7 @@ fn permute_registers(ins: &mut [Ins], p: &mut Proto, rng: &mut Rng) -> bool {
         // CLOSEUPVALS closes from A up; a call's frame (and an iterator's, a concatenation's
         // metamethod's) overwrites everything above its first register: nothing live may cross
         // either
-        if matches!(i.op, 11 | op::CALL | op::FORGLOOP | op::FORGPREP | op::FORGPREP_INEXT | op::FORGPREP_NEXT) {
+        if matches!(i.op, 11 | op::CALL | op::CALLFB | op::FORGLOOP | op::FORGPREP | op::FORGPREP_INEXT | op::FORGPREP_NEXT) {
             cuts.push(i.a() as usize);
         }
         if i.op == op::CONCAT {
@@ -1197,7 +1204,7 @@ pub fn verify(bytecode: &[u8]) -> Result<(), String> {
             if is_fastcall(i.op) && i.target.is_some_and(|t| f.ins[t].op != op::CALL) {
                 return Err(format!("function {id}: the fast call at instruction {k} doesn't skip to a CALL"));
             }
-            if i.op == op::NAMECALL && f.ins.get(k + 1).is_none_or(|c| c.op != op::CALL) {
+            if i.op == op::NAMECALL && f.ins.get(k + 1).is_none_or(|c| !is_call(c.op)) {
                 return Err(format!("function {id}: NAMECALL at {k} isn't followed by CALL"));
             }
         }

@@ -35,9 +35,6 @@ pub struct Extra {
     // not a compiler option: the bytecode is rewritten at this level after compiling (see
     // transform.rs)
     pub transform: u8,
-    // not a compiler option either: the source is obfuscated at this level before compiling (see
-    // obfuscate.rs)
-    pub obfuscate: u8,
     // not a compiler option: the program runs in an environment that logs every global it reads
     // or writes (1), and every field of a standard library table it reads or writes too (2). The
     // log goes in with what it printed, in order, so it has to match (see ENV_PROXY)
@@ -68,6 +65,8 @@ pub const DISABLED_BUILTINS: [&str; 16] = [
 ];
 
 impl Extra {
+    pub const NONE: Extra = Extra { coverage: 0, type_info: 0, mutable: 0, disabled: 0, transform: 0, env: 0, broken: 0, typed: 0, compiler: 0, readable: 0, spoof: 0 };
+
     pub fn is_default(&self) -> bool {
         *self == Extra::default()
     }
@@ -84,7 +83,6 @@ impl Extra {
                 "m" => extra.mutable = value.parse().ok()?,
                 "d" => extra.disabled = value.parse().ok()?,
                 "x" => extra.transform = value.parse().ok().filter(|v| (1..=crate::transform::LEVELS).contains(v))?,
-                "o" => extra.obfuscate = value.parse().ok().filter(|v| (1..=crate::obfuscate::LEVELS).contains(v))?,
                 "e" => extra.env = value.parse().ok().filter(|v| (1..=ENV_LEVELS).contains(v))?,
                 "k" => extra.compiler = value.parse().ok().filter(|v| MATRIX.contains(v))?,
                 "r" => extra.readable = value.parse().ok().filter(|v| *v == 1)?,
@@ -101,7 +99,7 @@ impl Extra {
 
 impl fmt::Display for Extra {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
-        for (flag, value) in [("c", self.coverage as u32), ("t", self.type_info as u32), ("m", self.mutable as u32), ("d", self.disabled as u32), ("x", self.transform as u32), ("o", self.obfuscate as u32), ("e", self.env as u32), ("b", self.broken as u32), ("y", self.typed as u32), ("k", self.compiler as u32), ("r", self.readable as u32), ("s", self.spoof as u32)] {
+        for (flag, value) in [("c", self.coverage as u32), ("t", self.type_info as u32), ("m", self.mutable as u32), ("d", self.disabled as u32), ("x", self.transform as u32), ("e", self.env as u32), ("b", self.broken as u32), ("y", self.typed as u32), ("k", self.compiler as u32), ("r", self.readable as u32), ("s", self.spoof as u32)] {
             if value != 0 {
                 write!(f, "+{flag}{value}")?;
             }
@@ -112,16 +110,23 @@ impl fmt::Display for Extra {
 
 impl Profile {
     pub const ALL: [Profile; 6] = [
-        Profile { opt: 0, debug: 1, extra: Extra { coverage: 0, type_info: 0, mutable: 0, disabled: 0, transform: 0, obfuscate: 0, env: 0, broken: 0, typed: 0, compiler: 0, readable: 0, spoof: 0 } },
-        Profile { opt: 1, debug: 1, extra: Extra { coverage: 0, type_info: 0, mutable: 0, disabled: 0, transform: 0, obfuscate: 0, env: 0, broken: 0, typed: 0, compiler: 0, readable: 0, spoof: 0 } },
-        Profile { opt: 2, debug: 1, extra: Extra { coverage: 0, type_info: 0, mutable: 0, disabled: 0, transform: 0, obfuscate: 0, env: 0, broken: 0, typed: 0, compiler: 0, readable: 0, spoof: 0 } },
-        Profile { opt: 0, debug: 2, extra: Extra { coverage: 0, type_info: 0, mutable: 0, disabled: 0, transform: 0, obfuscate: 0, env: 0, broken: 0, typed: 0, compiler: 0, readable: 0, spoof: 0 } },
-        Profile { opt: 1, debug: 2, extra: Extra { coverage: 0, type_info: 0, mutable: 0, disabled: 0, transform: 0, obfuscate: 0, env: 0, broken: 0, typed: 0, compiler: 0, readable: 0, spoof: 0 } },
-        Profile { opt: 2, debug: 2, extra: Extra { coverage: 0, type_info: 0, mutable: 0, disabled: 0, transform: 0, obfuscate: 0, env: 0, broken: 0, typed: 0, compiler: 0, readable: 0, spoof: 0 } },
+        Profile { opt: 0, debug: 1, extra: Extra::NONE },
+        Profile { opt: 1, debug: 1, extra: Extra::NONE },
+        Profile { opt: 2, debug: 1, extra: Extra::NONE },
+        Profile { opt: 0, debug: 2, extra: Extra::NONE },
+        Profile { opt: 1, debug: 2, extra: Extra::NONE },
+        Profile { opt: 2, debug: 2, extra: Extra::NONE },
     ];
 
     pub fn new(opt: u8, debug: u8) -> Profile {
         Profile { opt, debug, extra: Extra::default() }
+    }
+
+    // This profile for a program that has compiler options of its own (coverage, disabled builtins
+    // and the like): those are the program's, and everything about how it's tested is the profile's
+    pub fn with_program(self, program: Extra) -> Profile {
+        let Extra { coverage, mutable, disabled, .. } = program;
+        Profile { extra: Extra { coverage, mutable, disabled, type_info: self.extra.type_info.max(program.type_info), ..self.extra }, ..self }
     }
 
     pub fn parse(text: &str) -> Option<Profile> {

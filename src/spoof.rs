@@ -28,7 +28,7 @@
 //
 // ROSETTA_SPOOF_OFF=builtins,args,skips,imports,loops,captures,closures,tables turns pieces off
 
-use super::{Func, Ins, decode, encode, jump_field, op};
+use super::{Func, Ins, decode, encode, is_call, jump_field, op};
 use crate::{
     chunk::{Chunk, Constant, Proto},
     rng::Rng,
@@ -36,7 +36,7 @@ use crate::{
 
 pub const LEVELS: u8 = 4;
 // Bump when a rewrite changes: the spoof tier's fingerprint includes it
-pub const VERSION: &str = "spoof-2";
+pub const VERSION: &str = "spoof-3";
 
 // Builtins whose fast path turns its arguments down when the GC is due (luaC_needsGC in
 // lbuiltins.cpp: string.char, string.sub, tostring, table.create). Whether their fallback runs
@@ -352,7 +352,7 @@ fn spoof_proto(strings: &mut Vec<Vec<u8>>, p: &mut Proto, written: &[Vec<bool>],
                     if ins[x].c() != 0 && ins[x].b() != 0 {
                         found.push(x);
                     }
-                } else if !straight(xo) || xo == NAMECALL && ins.get(x + 1).is_none_or(|c| c.op != op::CALL) {
+                } else if !straight(xo) || xo == NAMECALL && ins.get(x + 1).is_none_or(|c| !is_call(c.op)) {
                     break;
                 }
                 x += 1;
