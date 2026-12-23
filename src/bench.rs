@@ -450,13 +450,10 @@ fn sections(tier: Tier) -> Vec<Section> {
     let pool = cases.iter().map(|c| (c.name.clone(), c.source.clone())).collect::<Vec<_>>();
     let pool_hash = mutate::pool_hash(&pool);
     let (mutants, _) = mutate::evolve(pool, MUTATION_SEED, POOL, false);
-    let mutants = mutants
-        .into_iter()
-        .map(|m| {
-            let source = m.file_text();
-            Program { name: m.name.clone(), about: Some(format!("{} of {}: {}", m.name, m.origin, m.ops.join(", "))), extra: m.extra, source, library: None }
-        })
-        .collect::<Vec<_>>();
+    let mutants = spread(mutants, KEPT, |m| {
+        let source = m.file_text();
+        Program { name: m.name.clone(), about: Some(format!("{} of {}: {}", m.name, m.origin, m.ops.join(", "))), extra: m.extra, source, library: None }
+    });
 
     let mut library_dirs = fs::read_dir(Path::new(env!("CARGO_MANIFEST_DIR")).join("libraries"))
         .expect("read libraries")
@@ -491,7 +488,6 @@ fn sections(tier: Tier) -> Vec<Section> {
         .collect::<Vec<_>>();
 
     let generated = hardest(generated, KEPT);
-    let mutants = hardest(mutants, KEPT);
     let picked = format!(", the {KEPT} with the most bytecode features");
     let limits = crate::limits::programs()
         .into_iter()
@@ -540,7 +536,7 @@ fn sections(tier: Tier) -> Vec<Section> {
             id: "mutants",
             title: "mutants",
             about: format!(
-                "mutate --count {POOL} --seed {MUTATION_SEED} over the cases{picked} (pool {pool_hash}, mutator {})",
+                "mutate --count {POOL} --seed {MUTATION_SEED} over the cases{picked}, one of a case before a second of any (pool {pool_hash}, mutator {})",
                 mutate::MUTATOR_VERSION
             ),
             programs: mutants,
@@ -613,8 +609,8 @@ fn private_section(tier: Tier, secret: &str, public: &[Section]) -> Option<Secti
     let cases = public.iter().find(|s| s.id == "cases").map(|s| &s.programs[..]).unwrap_or_default();
     let pool = cases.iter().map(|c| (c.name.clone(), c.source.clone())).collect::<Vec<_>>();
     let (mutants, _) = mutate::evolve(pool, stream("mutants").next(), PRIVATE_KEPT * 4, false);
-    let mutants = mutants.into_iter().map(|m| Program { name: String::new(), about: None, extra: m.extra, source: m.file_text(), library: None }).collect::<Vec<_>>();
-    programs.extend(hardest(mutants, PRIVATE_KEPT).into_iter().enumerate().map(|(i, p)| Program { name: format!("private-m{}", i + 1), ..p }));
+    let mutants = spread(mutants, PRIVATE_KEPT, |m| Program { name: String::new(), about: None, extra: m.extra, source: m.file_text(), library: None });
+    programs.extend(mutants.into_iter().enumerate().map(|(i, p)| Program { name: format!("private-m{}", i + 1), ..p }));
     // the cases that take input, with inputs of their own: their directive line swapped for one
     // with private numbers (a comment, so the bytecode is the same)
     let mut rng = stream("inputs");
@@ -632,16 +628,43 @@ fn private_section(tier: Tier, secret: &str, public: &[Section]) -> Option<Secti
     Some(Section { id: "private", title: "private", about: format!("{} programs from a secret seed", programs.len()), programs })
 }
 
+// the n mutants with the most bytecode features, in their original order, with one of every case
+// before a second of any: left to the features alone, 13 of 30 came from the same case, and one bug
+// that case finds counted 13 times
+fn spread(mutants: Vec<mutate::Mutant>, n: usize, program: impl Fn(mutate::Mutant) -> Program) -> Vec<Program> {
+    let origins = mutants.iter().map(|m| m.origin.clone()).collect::<Vec<_>>();
+    let programs = mutants.into_iter().map(program).collect::<Vec<_>>();
+    let by_features = by_features(&programs);
+    let mut turns = vec![0; programs.len()];
+    let mut taken = BTreeMap::<&str, usize>::new();
+    for &i in &by_features {
+        let turn = taken.entry(&origins[i]).or_default();
+        turns[i] = *turn;
+        *turn += 1;
+    }
+    let mut order = by_features;
+    // (a stable sort: the features still decide within a turn)
+    order.sort_by_key(|&i| turns[i]);
+    keep(programs, &order, n)
+}
+
 // the n programs with the most bytecode features, kept in their original order
 fn hardest(programs: Vec<Program>, n: usize) -> Vec<Program> {
-    if programs.len() <= n {
-        return programs;
-    }
+    let order = by_features(&programs);
+    keep(programs, &order, n)
+}
+
+// programs' indices, the one with the most bytecode features first
+fn by_features(programs: &[Program]) -> Vec<usize> {
     let counts = programs.par_iter().map(|p| mutate::feature_count(&p.source, p.extra)).collect::<Vec<_>>();
     let mut order = (0..programs.len()).collect::<Vec<_>>();
     order.sort_by(|&a, &b| counts[b].cmp(&counts[a]).then(a.cmp(&b)));
+    order
+}
+
+fn keep(programs: Vec<Program>, order: &[usize], n: usize) -> Vec<Program> {
     let mut keep = vec![false; programs.len()];
-    for &i in &order[..n] {
+    for &i in order.iter().take(n) {
         keep[i] = true;
     }
     programs.into_iter().zip(keep).filter_map(|(p, k)| k.then_some(p)).collect()
