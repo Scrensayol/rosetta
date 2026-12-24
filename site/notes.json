@@ -15,6 +15,10 @@
 			"text": "rosetta and sunberry have the same author. the suite, the grading and every result are in the repo, so check them."
 		},
 		{
+			"text": "sunberry's results are a rerun with its 0.6.0 release, later the same day. the first run was 0.5.7 with some fixes, and got 13.0 on hostile. 0.6.0 was worked on with this suite at hand, which the others haven't had time for yet. some of it was also checked on random programs that aren't in the suite, and those are where most of the bugs left turned up.",
+			"decompiler": "sunberry"
+		},
+		{
 			"text": "lua.expert's server was down when the others ran, so its runs are from a few hours later, on the same suite. 8 of its recovery round trips timed out and count as refused, which is less than a point.",
 			"decompiler": "lua.expert"
 		},
