@@ -36,7 +36,7 @@
 	"composite": {
 		"by": { "name": "upio", "url": "https://www.upio.dev/" },
 		"about": "a free, closed-source luau decompiler you use from the web.",
-		"story": "composite was first written in pure luau, so people could decompile without downloading a decompiler at all. it has since gotten good enough to stay closed source, and is going through a rust rewrite. rosetta grades both backends, luau and rust, as their own rows.",
+		"story": "composite was first written in pure luau, so people could decompile without downloading a decompiler at all. it has since gotten good enough to stay closed source, and been rewritten in rust. version 0.6 dropped the luau backend, so on the board it's one row now; rosetta-3 to rosetta-7 have both, luau and rust.",
 		"released": "november 9, 2026",
 		"site": "https://composite.mspaint.cc",
 		"discord": "https://discord.gg/FJcJMuze7S",
@@ -119,6 +119,22 @@
 				"features": [["one script", "any size"], ["scripts a day", "no limit"], ["api requests a minute", "no limit"], ["scripts at a time", "no limit"], ["web decompiler and api key", "included"], ["ai variable names", "10 every 3 days"]]
 			}
 		]
+	},
+	"luaudec": {
+		"by": { "name": "cl1ents", "url": "https://github.com/cl1ents" },
+		"about": "a luau decompiler written in c++, as a command and a library.",
+		"story": "luaudec was written by xgladius. cl1ents keeps a fork of it that reads today's bytecode, and that fork is what rosetta runs, through a small program that calls its library. it needs nothing besides luau itself and never runs the bytecode.",
+		"site": "https://github.com/cl1ents/luauDec",
+		"source": "https://github.com/cl1ents/luauDec",
+		"fork_of": [{ "name": "xgladius/luauDec", "url": "https://github.com/xgladius/luauDec" }],
+		"ai": {
+			"label": "ai assisted",
+			"agents": ["Claude Opus 5.5"],
+			"from": "its readme"
+		},
+		"use": [{ "label": "github", "url": "https://github.com/cl1ents/luauDec" }],
+		"access": "local binary",
+		"pricing": { "model": "free" }
 	},
 	"fission": {
 		"by": "Dottik (SecondNewtonLaw)",

@@ -3,10 +3,10 @@
 
 nav("leaderboard");
 
-// ?tier=hard-quick opens the board on that tier
-// (plain "hard" from before the hard tier had two sizes opens hard-quick)
+// ?tier=hostile opens the board on that tier, and a link to a tier from before rosetta-8 on the one
+// that asks what it did
 const params = new URLSearchParams(location.search);
-const boardState = { suite: null, tier: ({ hard: "hard-quick" })[params.get("tier")] || params.get("tier") || "quick" };
+const boardState = { suite: null, tier: TIER_SINCE[params.get("tier")] || params.get("tier") || "correct" };
 
 async function board() {
 	const index = await officialResults();
@@ -40,8 +40,10 @@ function overview(index, suiteOf, suite) {
 	const key = r => (twice.has(r.decompiler) ? `${r.decompiler} ${r.version || ""}`.trim() : r.decompiler);
 	const names = [...new Set(results.map(key))];
 	const at = (n, t) => results.find(r => key(r) === n && r.tier === t);
-	// the most tiers run first, then the best average over them
-	const mean = n => { const rs = tiers.map(t => at(n, t)).filter(Boolean); return rs.reduce((a, r) => a + pct(r.score), 0) / (rs.length || 1); };
+	// the most tiers run first, then the best average over them. malformed stays out of it: nearly
+	// everyone passes all of it, so it would only pull the averages together
+	const quiet = t => t === "malformed" && results.some(r => r.ranking);
+	const mean = n => { const rs = tiers.filter(t => !quiet(t)).map(t => at(n, t)).filter(Boolean); return rs.reduce((a, r) => a + placed(r), 0) / (rs.length || 1); };
 	const ran = n => tiers.filter(t => at(n, t)).length;
 	names.sort((a, b) => ran(b) - ran(a) || mean(b) - mean(a) || a.localeCompare(b));
 	const groups = [];
@@ -53,10 +55,10 @@ function overview(index, suiteOf, suite) {
 	const cell = (n, t) => {
 		const r = at(n, t);
 		if (!r) return `<td class="ov dim${t === boardState.tier ? " cur" : ""}">-</td>`;
-		const v = pct(r.score), wrong = failures(r.totals);
+		const v = placed(r), wrong = wrongs(r), broke = failed(r);
 		// the tint grows with the square of the score, so 60% and 95% don't look alike
-		const a = (0.05 + 0.4 * (v / 100) ** 2).toFixed(3);
-		return `<td class="ov${t === boardState.tier ? " cur" : ""}" style="--a:${a}"><a href="result?r=${encodeURIComponent(r.file.replace(/\.json$/, ""))}" title="${esc(n)} ${esc(r.version || "")} · ${esc(t)}: ${r.score.passed.toLocaleString()} / ${r.score.total.toLocaleString()}, ${wrong.toLocaleString()} wrong, ${(r.totals.refused || 0).toLocaleString()} refused">${fmtPct(v)}${wrong ? `<small>${wrong.toLocaleString()} wrong</small>` : ""}</a></td>`;
+		const a = quiet(t) ? 0.03 : (0.05 + 0.4 * (v / 100) ** 2).toFixed(3);
+		return `<td class="ov${quiet(t) ? " quiet" : ""}${t === boardState.tier ? " cur" : ""}" style="--a:${a}"><a href="result?r=${encodeURIComponent(r.file.replace(/\.json$/, ""))}" title="${esc(n)} ${esc(r.version || "")} · ${esc(t)}: ${r.score.passed.toLocaleString()} / ${r.score.total.toLocaleString()}${r.ranking && !quiet(t) ? ` (${fmtPct(pct(r.score))} public score)` : ""}, ${wrong.toLocaleString()} wrong, ${broke ? `${broke.toLocaleString()} failed, ` : ""}${(r.totals.refused || 0).toLocaleString()} refused">${fmtPct(v)}${wrong ? `<small>${wrong.toLocaleString()} wrong</small>` : ""}</a></td>`;
 	};
 	el.innerHTML = `
 		<div class="board-head"><h3>suite <span class="keep">${esc(suite)}</span> <small>${names.length} decompiler${names.length === 1 ? "" : "s"} · ${tiers.length} tier${tiers.length === 1 ? "" : "s"}</small></h3></div>
@@ -67,7 +69,7 @@ function overview(index, suiteOf, suite) {
 			</thead>
 			<tbody>${names.map(n => `<tr><td class="who"><a href="decompiler?name=${encodeURIComponent(n.split(" ")[0])}">${esc(n)}</a></td>${tiers.map(t => cell(n, t)).join("")}</tr>`).join("")}</tbody>
 		</table></div>
-		<div class="board-foot">click a tier to open its board below, or a cell for that result. the brighter the cell, the higher the score; a dash is a tier that decompiler hasn't run on this suite yet.</div>`;
+		<div class="board-foot">click a tier to open its board below, or a cell for that result. the brighter the cell, the higher the score; a dash is a tier that decompiler hasn't run on this suite yet.${results.some(r => r.ranking) ? " percentages are rankings: passes, less half of one for every wrong output. rows go by their average over correct, hostile and recovery; malformed only checks for crashes, so it isn't in that." : ""}</div>`;
 	el.querySelectorAll("[data-ov-tier]").forEach(b => b.addEventListener("click", () => {
 		boardState.tier = b.dataset.ovTier;
 		history.replaceState(null, "", `?tier=${encodeURIComponent(boardState.tier)}#board-band`);
@@ -102,9 +104,10 @@ function drawHeat() {
 		return;
 	}
 	const profiles = info?.profiles || 6;
-	const tests = [...new Set(cols.flatMap(r => Object.keys(heatData[r.file])))];
 	const passes = t => cols.reduce((n, r) => n + [...(heatData[r.file][t] || "")].filter(c => c === "p").length, 0);
-	const usable = t => cols.reduce((n, r) => n + [...(heatData[r.file][t] || "")].filter(c => c !== "u").length, 0);
+	const usable = t => cols.reduce((n, r) => n + [...(heatData[r.file][t] || "")].filter(c => !UNCOUNTED.has(c)).length, 0);
+	// a test this tier has nothing to ask of isn't one (no types in it, say)
+	const tests = [...new Set(cols.flatMap(r => Object.keys(heatData[r.file])))].filter(t => usable(t));
 	// hardest first: the fewest passes of the round trips anyone could pass
 	const ranked = tests.map(t => ({ t, p: passes(t), u: usable(t) })).sort((a, b) => a.p / (a.u || 1) - b.p / (b.u || 1) || a.t.localeCompare(b.t));
 	const clean = ranked.filter(x => x.p === x.u);
@@ -129,9 +132,11 @@ function drawHeat() {
 // ---- over the suites ----
 function suiteHistory(index, suiteOf, tier) {
 	const el = document.getElementById("hist");
-	// "hard" was hard-quick's name before the hard tier had two sizes
+	// before rosetta-8, the older tier closest to this one ("hard" was hard-quick's name before the
+	// hard tier had two sizes)
+	const before = TIER_BEFORE[tier];
 	const tierOf = r => (r.tier === "hard" ? "hard-quick" : r.tier);
-	const results = index.results.filter(r => tierOf(r) === tier);
+	const results = index.results.filter(r => [tier, before].includes(tierOf(r)));
 	const suites = [...new Set(results.map(suiteOf))].sort((a, b) => suiteNumber(a) - suiteNumber(b) || a.localeCompare(b));
 	if (suites.length < 2) {
 		el.innerHTML = `<div class="empty">the ${esc(tier)} tier has only run in ${suites.length ? esc(suites[0]) : "no suite"} so far.</div>`;
@@ -152,16 +157,16 @@ function suiteHistory(index, suiteOf, tier) {
 	};
 	names.sort((a, b) => { const [x, y] = [order(a), order(b)]; return x[0] - y[0] || x[1] - y[1] || a.localeCompare(b); });
 	el.innerHTML = `
-		<div class="board-head"><h3>${esc(tier)} tier <small>${suites.length} suites</small></h3></div>
+		<div class="board-head"><h3>${esc(tier)} tier <small>${suites.length} suites${before ? `, the ${esc(before)} tier before rosetta-8` : ""}</small></h3></div>
 		<div class="heat-scroll"><table class="hist">
 			<thead><tr><th>decompiler</th>${suites.map(s => `<th class="num keep">${esc(s)}</th>`).join("")}</tr></thead>
 			<tbody>${names.map(name => `<tr><td class="who">${esc(name)}</td>${suites.map(s => {
 				const r = at(name, s);
 				if (!r) return '<td class="num dim">-</td>';
 				const v = pct(r.score);
-				return `<td class="num" title="${esc(name)} ${esc(r.version || "")} on ${esc(s)}: ${r.score.passed.toLocaleString()} / ${r.score.total.toLocaleString()}, ${failures(r.totals).toLocaleString()} wrong"><div class="hbar"><i style="width:${v}%"></i></div>${fmtPct(v)}</td>`;
+				return `<td class="num" title="${esc(name)} ${esc(r.version || "")} on ${esc(s)}: ${r.score.passed.toLocaleString()} / ${r.score.total.toLocaleString()}, ${wrongs(r).toLocaleString()} wrong"><div class="hbar"><i style="width:${v}%"></i></div>${fmtPct(v)}</td>`;
 			}).join("")}</tr>`).join("")}</tbody>
 		</table></div>
-		<div class="board-foot">each suite added programs and grading the last one didn't have (see the readme), so read across a row as "how much of the bar it clears", not as one test run again.</div>`;
+		<div class="board-foot">each suite added programs and grading the last one didn't have (see the readme), so read across a row as "how much of the bar it clears", not as one test run again.${before ? " these are scores, passes over the public programs, since older suites had no ranking." : ""}</div>`;
 }
 

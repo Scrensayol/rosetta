@@ -68,9 +68,9 @@ function history(runs, index, from) {
 		return `<details class="section dc-suite rise" style="--i:${gi * 3 + 4}"${open ? " open" : ""}>
 			<summary class="section-head"><h2 class="keep">${esc(suite)}</h2>${live ? `<span class="dc-live">current</span>` : `<span class="dc-arch">archived</span>`}
 				<span class="grow"></span><span class="count">${rs.length} run${rs.length === 1 ? "" : "s"}</span>${icon("down", 'class="dc-chev"')}</summary>
-			<div class="dc-head"><span>tier</span><span>version</span><span></span><span>score</span><span>wrong</span><span>refused</span><span>date</span></div>
+			<div class="dc-head"><span>tier</span><span>version</span><span></span><span>${rs.some(r => r.ranking) ? "ranking" : "score"}</span><span>wrong</span><span>refused</span><span>date</span></div>
 			<div class="dc-runs">${rs.map(r => {
-				const p = pct(r.score), wrong = failures(r.totals), refused = r.totals.refused || 0;
+				const p = placed(r), wrong = wrongs(r), refused = r.totals.refused || 0;
 				return `<a class="dc-run${r.file === from ? " on" : ""}" href="${resultHref(r)}">
 					<span class="dc-tier">${esc(r.tier)}</span>
 					<span class="dc-ver keep">${esc(r.version || "—")}</span>
@@ -105,7 +105,7 @@ function page(name, info, runs, index) {
 	const uses = [...(info?.use || []), ...(info?.discord ? [{ label: "discord", url: info.discord }] : [])].filter(u => safeUrl(u.url));
 	const related = (info?.related || []).filter(n => index.results.some(r => r.decompiler === n));
 	const live = runs.filter(r => !r.archived);
-	const best = live.find(r => r.tier === "quick") || live[0];
+	const best = live.find(r => MAIN_TIERS.includes(r.tier)) || live[0];
 	const suites = new Set(runs.map(r => suiteOf(r, index))).size;
 	const back = from && runs.some(r => r.file === from) ? `<a class="btn ghost" href="result?r=${encodeURIComponent(params.get("from"))}">${icon("result")}back to the result</a>` : "";
 	// the details card lists what's known; what isn't goes on one line under it
@@ -139,7 +139,7 @@ function page(name, info, runs, index) {
 			<aside class="side fade">
 				<div class="card edge">
 					<div class="dc-stats">
-						<div><b>${best ? fmtPct(pct(best.score)) : "—"}</b><span>${best ? `${esc(best.tier)}, current suite` : "no current run"}</span></div>
+						<div><b>${best ? fmtPct(placed(best)) : "—"}</b><span>${best ? `${esc(best.tier)}, current suite` : "no current run"}</span></div>
 						<div><b>${runs.length}</b><span>official run${runs.length === 1 ? "" : "s"}</span></div>
 						<div><b>${suites}</b><span>suite${suites === 1 ? "" : "s"}</span></div>
 					</div>
@@ -164,11 +164,11 @@ function picker(names, index, profiles, error) {
 			${error ? `<p class="rise" style="color:var(--state-error)">${esc(error)}</p>` : ""}
 			<div class="section-head rise"><h2>decompilers</h2></div>
 			<div class="list">${names.map((n, i) => {
-				const best = index.results.find(r => r.decompiler === n && !r.archived && r.tier === "quick");
+				const best = index.results.find(r => r.decompiler === n && !r.archived && MAIN_TIERS.includes(r.tier));
 				return `<a class="tile rise pass" style="--i:${i + 2};height:46px" href="decompiler?name=${encodeURIComponent(n)}">
 					${logoImg(profiles[n]?.icon, "", "icon dc-pick-logo") || icon("chip", 'class="icon" style="fill:var(--accent)"')}
 					<span class="name keep" style="font-family:var(--ui)">${esc(n)}</span>
-					<span class="count" style="color:var(--text-muted);font-variant-numeric:tabular-nums">${best ? fmtPct(pct(best.score)) : ""}</span></a>`;
+					<span class="count" style="color:var(--text-muted);font-variant-numeric:tabular-nums">${best ? fmtPct(placed(best)) : ""}</span></a>`;
 			}).join("")}</div>
 		</div>`;
 }

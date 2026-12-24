@@ -26,19 +26,21 @@ const FEATURES = [
 	["shield", "no self-grading", "every decompiler gets the same bytes and the same judge. rosetta doesn't know or care whose output it's running."],
 	["shuffle", "programs nobody tuned for", "hand-written edge cases, programs generated from a seed, and mutants kept only when their bytecode shows something new."],
 	["layers", "every optimization level", "each program runs at <span class=keep>-O0</span>, <span class=keep>-O1</span> and <span class=keep>-O2</span>, with debug level 1 and 2. inlining and constant folding are where decompilers break."],
-	["ban", "refusing isn't lying", "a clean error exit is a refusal, counted apart from wrong output. a decompiler that knows its limits shouldn't score like one that guesses."],
-	["eye", "readability, measured", "passing output is scored against the source: token similarity, size, locals, nesting, added endless loops and recovered names. no llm judge."],
+	["ban", "refusing isn't lying", "a clean error exit is a refusal and only costs the pass. wrong output that looks right costs half a pass more, so guessing has to be right more than a third of the time to pay off."],
+	["eye", "readability, measured", "one tier only passes output that reads like the original: its size, nesting, loops, method calls and local names, and the types of its functions. no llm judge."],
 ];
 document.getElementById("features").innerHTML = FEATURES.map(([ic, title, text], i) =>
 	`<div class="feature rise${i === 5 ? "" : ""}" style="--i:${i}"><h3>${icon(ic)}${title}</h3><p>${text}</p></div>`).join("");
 
 // ---- the top of the board ----
-// the current suite's quick tier, top three, with the way to the rest
+// the current suite's main tier, top three, who leads the others, and the way to the rest
 async function podium() {
 	const index = await officialResults();
 	const { suiteOf, suites } = suitesOf(index);
-	const rows = index.results.filter(r => !r.archived && suiteOf(r) === suites[0] && r.tier === "quick")
-		.sort((a, b) => pct(b.score) - pct(a.score) || failures(a.totals) - failures(b.totals));
+	const live = index.results.filter(r => !r.archived && suiteOf(r) === suites[0]);
+	const main = mainTier(live.map(r => r.tier));
+	const top = t => live.filter(r => r.tier === t).sort(byPlace);
+	const rows = top(main);
 	const el = document.getElementById("podium");
 	if (!rows.length) {
 		el.innerHTML = '<div class="empty">no official results on the current suite yet.</div>';
@@ -48,10 +50,11 @@ async function podium() {
 		<a class="pod rise" style="--i:${i * 2}" href="result?r=${encodeURIComponent(r.file.replace(/\.json$/, ""))}">
 			<span class="pod-rank">#${i + 1}</span>
 			<span class="pod-name keep">${esc(r.decompiler)}<small>${esc(r.version || "")}</small></span>
-			<span class="pod-pct">${fmtPct(pct(r.score))}</span>
-			<span class="pod-sub">${r.score.passed.toLocaleString()} / ${r.score.total.toLocaleString()} · ${failures(r.totals).toLocaleString()} wrong</span>
+			<span class="pod-pct">${fmtPct(placed(r))}</span>
+			<span class="pod-sub">${r.score.passed.toLocaleString()} / ${r.score.total.toLocaleString()} · ${wrongs(r).toLocaleString()} wrong</span>
 		</a>`).join("");
-	document.getElementById("podium-note").textContent = `quick tier of ${suites[0]}, ${rows.length} decompiler${rows.length === 1 ? "" : "s"} on it.`;
+	const others = ["hostile", "recovery"].map(t => [t, top(t)[0]]).filter(([, r]) => r);
+	document.getElementById("podium-note").innerHTML = `${esc(main)} tier of ${esc(suites[0])}, ${rows.length} decompiler${rows.length === 1 ? "" : "s"} on it.${others.length ? ` ${others.map(([t, r]) => `first on <a href="leaderboard?tier=${t}#board-band">${t}</a>: <span class="keep">${esc(r.decompiler)}</span>, ${fmtPct(placed(r))}`).join(". ")}.` : ""}`;
 }
 podium();
 

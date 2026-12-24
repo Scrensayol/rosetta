@@ -32,6 +32,10 @@ jobs:
           jq -S . site/results/index.json >"$RUNNER_TEMP/committed.json"
           sh site/build-index.sh
           diff <(jq -S . site/results/index.json) "$RUNNER_TEMP/committed.json"
+      # the failure galleries are most of the site, close to a gigabyte of text: past that GitHub may
+      # not take it, and syncing that much has run into the deploy's 10 minutes. The viewer unpacks them
+      - name: Gzip the failure galleries
+        run: find site/results -name '*.gallery.json' -print0 | xargs -0 -n 8 -P 4 gzip
       # a new deploy's scripts and styles get new URLs, so no cache in front of the site (Cloudflare,
       # browsers) serves the old ones with the new pages
       - name: Stamp asset URLs with the commit

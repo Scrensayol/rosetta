@@ -305,10 +305,11 @@ rerun those numbers is here, and cases that break sunberry are as welcome as any
 ## Website
 
 [site/](site) is the static GitHub Pages site: the leaderboard (every tier at once, then one at a
-time), a page of decompilers, and the result viewer. The viewer marks a file **verified** (an
-official result, by SHA-256 or signature), **spoofed** (its numbers contradict themselves) or
-**unverified**. To publish an official result, copy it into `site/results/` and run
-`site/build-index.sh`. Older suites' results live in `site/results/<suite>/`.
+time, placed by ranking), a page of decompilers, and the result viewer. The viewer marks a file
+**verified** (an official result, by SHA-256 or signature), **spoofed** (its numbers contradict
+themselves) or **unverified**. To publish an official result, copy it into `site/results/` and run
+`site/build-index.sh`. Older suites' results live in `site/results/<suite>/`. The deploy gzips the
+failure galleries, which are most of the site's size.
 
 ## License
 

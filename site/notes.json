@@ -1,33 +1,42 @@
 {
-	"suite": "rosetta-7",
+	"suite": "rosetta-8",
 	"updated": "2026-12-24",
 	"notes": [
 		{
-			"text": "rosetta-7 is still being benched: 86 of 120 results are in. still to come: nightmare for everyone but lua.expert; hard-full and obfuscated for everyone but lua.expert, luacid and luarust; full for the old core, Tovek, Fission, AnnonyA and Composite; and matrix, malformed and hard-quick for Fission and Composite 0.6. rosetta-6's results are still up under the archive."
+			"text": "new in rosetta-8: four tiers where rosetta-7 had twelve. correct is what luau's compiler writes, hostile is bytecode that's been rewritten or lies, recovery asks for readable source and types back, and malformed is broken bytecode. nearly everyone gets through malformed, so take it as a crash check."
 		},
 		{
-			"text": "new in rosetta-7: the spoof tier, which runs programs as Roblox does (Luau's fast paths on) and hands decompilers bytecode whose operands lie about what runs: swapped builtins and arguments, FASTCALLs that skip to the wrong CALL, imports, loops, captures and closures that say one thing and do another. every spoof is checked to stay valid bytecode that runs the same twice."
+			"text": "decompilers are placed by ranking now: the passes, less half of one for every wrong output, over the public programs and the private ones together. the score is still there, as passes over the public programs, and anyone can rerun that."
 		},
 		{
-			"text": "every result also has a private score: programs from a seed only the maintainer holds, plus hand-written cases run with secret inputs. it isn't in the totals or the ranking. it's there to show whether a decompiler does as well on programs nobody could have seen beforehand."
+			"text": "rosetta-7 is in the archive as far as it got, 92 of the 120 results it was meant to have. some of its scores are lower than they should be: the readable and typed tiers asked for names and types of code the compiler had folded away or that never runs, and a few spoofed programs depended on what was left on the stack. rosetta-8 fixes those, and the old scores stay as published."
 		},
 		{
-			"text": "since rosetta-7 every tier but observed runs with Luau's fast paths on, as Roblox does (thanks to .ch0nky's #5 and #6)."
+			"text": "rosetta and sunberry have the same author. the suite, the grading and every result are in the repo, so check them."
 		},
 		{
-			"text": "the old core ran with its address space capped at 4 GiB, after one quick program took it to 4.7 GB. going over counts as a crash.",
-			"decompiler": "sunberry-old-core"
+			"text": "lua.expert's server was down when the others ran, so its runs are from a few hours later, on the same suite. 8 of its recovery round trips timed out and count as refused, which is less than a point.",
+			"decompiler": "lua.expert"
 		},
 		{
-			"text": "Fission ran as 1.0.11-beta, through its local server (restarted if it ever exits). 1.0.7-beta segfaulted partway through the spoof tier and 1.0.8-beta was superseded mid-bench, so their runs were redone. 1.0.11-beta's server infers types by default, which 1.0.8-beta's didn't, and the typed tier counts a type the bytecode doesn't have as wrong: that's why its typed score dropped.",
-			"decompiler": "fission"
+			"text": "Oracle's hostile run is its second. in the first, its server was slow enough that about 200 round trips timed out, and most of those we retried passed. in this one 111 still did, most of them the same ones, and they count as refused.",
+			"runs": [
+				"oracle-hostile"
+			]
 		},
 		{
-			"text": "Composite ran as 0.6 (build 70ba2c80a84c) on spoof, quick, observed, typed and readable. 0.6 removed its Luau backend, so it's one row there instead of luau and rust. matrix, malformed and hard-quick still show the builds from before it (luau 53262fd9d3d1 / rust 4584ff7834b5) until they're rerun.",
+			"text": "Tovek's V3 beta can't read the bytecode Luau 590 writes, one of the six profiles in correct. on the other five it passes 97% or more.",
+			"runs": [
+				"tovek-correct"
+			]
+		},
+		{
+			"text": "Composite ran as 0.7. since 0.6 it only has its rust backend, so it's one row.",
 			"decompiler": "composite"
 		},
 		{
-			"text": "each tier's total leaves out what's unusable for it: the matrix tier, for one, can't use programs an older compiler doesn't take."
+			"text": "Fission ran as 1.0.11-beta, through its own local server.",
+			"decompiler": "fission"
 		}
 	]
 }

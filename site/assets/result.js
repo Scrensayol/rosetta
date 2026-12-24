@@ -10,18 +10,19 @@ const tileState = t => {
 	const ls = [...t.results];
 	if (ls.some(l => FAILING.has(l))) return "fail";
 	if (ls.some(l => l === "r")) return "refused";
-	return "pass";
+	if (ls.some(l => l === "m")) return "missed";
+	return ls.every(l => l === "n") ? "notrun" : "pass";
 };
 
 function tile(t, i) {
 	const state = tileState(t);
-	const glyph = { pass: icon("check", 'class="icon" style="fill:var(--accent)"'), fail: icon("cross", 'class="icon" style="fill:var(--state-error)"'), refused: icon("dash", 'class="icon" style="fill:var(--state-warn)"') }[state];
+	const glyph = { pass: icon("check", 'class="icon" style="fill:var(--accent)"'), fail: icon("cross", 'class="icon" style="fill:var(--state-error)"'), refused: icon("dash", 'class="icon" style="fill:var(--state-warn)"'), missed: icon("bang", 'class="icon" style="fill:var(--state-warn)"'), notrun: icon("dash", 'class="icon" style="fill:var(--text-dim)"') }[state];
 	const dots = [...t.results].map(l => `<i class="dot ${l}"></i>`).join("");
 	return `<button class="tile rise ${state}" style="--i:${Math.min(i, 36)}" data-test="${esc(t.name)}" title="${esc(t.name)}">${glyph}<span class="name">${esc(t.name)}</span><span class="dots">${dots}</span></button>`;
 }
 
 function sectionView(section, si) {
-	const failingTests = section.tests.filter(t => tileState(t) !== "pass");
+	const failingTests = section.tests.filter(t => !["pass", "notrun"].includes(tileState(t)));
 	// big generated sections open on what went wrong; the hand-written cases show everything
 	let filter = section.tests.length > 60 ? "failed" : "all";
 	const el = document.createElement("section");
@@ -62,8 +63,12 @@ let current;
 let galleryUrl = null, galleryLoad = null;
 function loadGallery() {
 	if (!galleryUrl) return Promise.resolve(null);
-	galleryLoad ??= fetch(galleryUrl, { cache: "no-cache" })
-		.then(res => res.ok ? res.json() : null)
+	// (the deployed site has the official ones gzipped, since together they're most of its size)
+	const packed = () => fetch(`${galleryUrl}.gz`, { cache: "no-cache" })
+		.then(res => res.ok ? new Response(res.body.pipeThrough(new DecompressionStream("gzip"))).json() : null)
+		.catch(() => null);
+	galleryLoad ??= Promise.resolve(params.get("r") ? packed() : null)
+		.then(g => g || fetch(galleryUrl, { cache: "no-cache" }).then(res => res.ok ? res.json() : null))
 		.then(g => {
 			// it has to be this result's: same suite build, same decompiler
 			if (g?.format !== "rosetta-gallery" || g.suite?.hash !== current.suite.hash || g.decompiler !== current.decompiler.name) return null;
@@ -74,7 +79,8 @@ function loadGallery() {
 	return galleryLoad;
 }
 
-const GX_HEAD = { mismatch: "wrong output", recompile_failed: "doesn't recompile", decompile_failed: "decompiler crashed", pass: "pass", refused: "refused" };
+const GX_HEAD = { mismatch: "wrong output", recompile_failed: "doesn't recompile", decompile_failed: "decompiler crashed", missed: "not recovered", pass: "pass", refused: "refused" };
+const GX_CLASS = { pass: "p", missed: "m" };
 // the window of printed lines around the first difference; on that line, the point where the two
 // sides part is marked
 function gxLines(lines, other, from, first, side) {
@@ -106,13 +112,14 @@ function galleryPanel(section, t, e, g) {
 			<div><div class="gx-label">the decompiled output</div>${printed ? `<pre>${gxLines(c.got, c.want, c.from, c.first, "got")}</pre>` : ""}<div class="gx-end${c.first ? "" : " hit got"}">${esc(c.got_ending)}</div></div>
 		</div>` : "";
 	const why = e.kind === "recompile_failed" ? gxBlock("why it doesn't recompile", e.detail, "err")
-		: e.kind === "decompile_failed" ? gxBlock("what the decompiler said", e.detail, "err") : "";
+		: e.kind === "decompile_failed" ? gxBlock("what the decompiler said", e.detail, "err")
+		: e.kind === "missed" ? gxBlock("it does the right thing, but this didn't come back", e.detail) : "";
 	const output = e.output != null ? gxBlock(`the decompiler's output${e.reduced ? " for the smaller program" : ""}`, e.output) : "";
 	const program = e.reduced ? gxBlock("a smaller program it also gets wrong", e.reduced)
 		: e.source != null ? gxBlock("the program", e.source)
 		: section.id === "libraries" ? `<h4><span>the program</span></h4><p class="gx-sub gx-pad">the library and its spec are in <code>libraries/${esc(t.name)}/</code>.</p>` : "";
 	return `
-		<div class="gx-head"><span class="profile">${esc(e.profile)}</span><span class="v ${e.kind === "pass" ? "p" : "w"}">${esc(GX_HEAD[e.kind] || e.kind)}</span><span class="grow"></span>
+		<div class="gx-head"><span class="profile">${esc(e.profile)}</span><span class="v ${GX_CLASS[e.kind] || "w"}">${esc(GX_HEAD[e.kind] || e.kind)}</span><span class="grow"></span>
 			<button class="btn ghost" data-gx-close title="close">${icon("close")}</button></div>
 		${recorded}${cmp}${why}${output}${program}
 		<p class="gx-foot">${e.reduced ? "the program was shrunk while the decompiler kept getting it wrong (the same kind of failure, not always the same line), so what it printed is the smaller program's. " : ""}long text is cut at 16 kb.</p>`;
@@ -124,8 +131,10 @@ function openTest(section, t) {
 		const l = t.results[i];
 		return `<div class="prow" data-p="${esc(p)}"><span class="profile">${esc(p)}</span><span class="v ${l}">${VERDICT[l] || l}</span><span class="detail">${esc(t.details?.[p] || "")}</span><span class="act"></span></div>`;
 	}).join("");
-	const repro = section.id === "generated"
-		? `rosetta gen ${t.name.replace("seed", "")}`
+	const gen = /^(nasty|seed)(\d+)$/.exec(t.name);
+	const repro = gen
+		? `rosetta gen ${gen[1] === "nasty" ? "--grammar nasty " : ""}${gen[2]}`
+		: section.id === "limits" ? "src/limits.rs"
 		: section.id === "cases" ? `cases/${t.name}.luau`
 		: section.id === "libraries" ? `libraries/${t.name}/` : "rosetta mutate --count N --seed 1 --dump dir";
 	d.innerHTML = `
@@ -145,7 +154,7 @@ function openTest(section, t) {
 	d.classList.remove("wide");
 	d.querySelector("[data-close]").focus();
 	// failed rows with a gallery entry get a button that opens it
-	if ([...t.results].some(l => FAILING.has(l))) loadGallery().then(g => {
+	if ([...t.results].some(l => FAILING.has(l) || l === "m")) loadGallery().then(g => {
 		if (!g || d.dataset.test !== t.name) return;
 		for (const row of d.querySelectorAll(".prow")) {
 			const e = g.byKey.get(`${t.name}\n${row.dataset.p}`);
@@ -211,17 +220,21 @@ const VERIFY_TEXT = {
 };
 
 function sidePanel(data, check, bytes, source) {
-	const p = pct(data.score);
-	const failed = failures(data.totals);
-	const refused = data.totals.refused || 0;
+	const p = placed(data);
+	const refused = data.totals.refused || 0, missed = data.totals.missed || 0;
+	const count = n => n.toLocaleString();
+	// everything that isn't a pass, the worst first
+	const lost = [
+		[wrongs(data), `wrong${data.ranking ? "" : ` round trip${wrongs(data) === 1 ? "" : "s"}`}`], [failed(data), "failed"], [refused, "refused"], [missed, "not recovered"],
+	].filter(([n]) => n).map(([n, what]) => `${count(n)} ${what}`).join(" · ");
 	const [title, text] = check.signed ? ["verified test result", "an official run, signed with rosetta's key: byte for byte what the bench wrote."] : VERIFY_TEXT[check.state];
 	const glyph = { verified: icon("check", 'style="fill:var(--accent)"'), unverified: icon("bang", 'style="fill:var(--state-warn)"'), spoofed: icon("warn", 'style="fill:var(--state-error)"') }[check.state];
 	const problems = check.problems.length ? `<ul class="keep">${check.problems.slice(0, 6).map(p => `<li>${esc(p)}</li>`).join("")}</ul>` : "";
 	const unknown = check.unknownSuite ? `<ul><li>its suite (${esc(data.suite?.hash)}) isn't one the site knows</li></ul>` : "";
-	const verdictLine = failed
-		? `<div class="verdict-line bad">${failed} wrong round trip${failed === 1 ? "" : "s"}${refused ? ` · ${refused} refused` : ""}</div>`
-		: refused
-			? `<div class="verdict-line" style="color:var(--state-warn)">nothing wrong · ${refused} refused</div>`
+	const verdictLine = failures(data.totals)
+		? `<div class="verdict-line bad">${lost}</div>`
+		: lost
+			? `<div class="verdict-line" style="color:var(--state-warn)">nothing wrong · ${lost}</div>`
 			: `<div class="verdict-line">no round trips failed!</div>`;
 	// from rosetta-4 on: of the passes, how many also made the same calls that change things
 	const sc = data.same_calls;
@@ -266,14 +279,22 @@ function sidePanel(data, check, bytes, source) {
 			: { 1: "registers, no-ops, junk", 2: "+ blocks, swaps", 3: "+ fake branches", 4: "+ lying debug info", 5: "+ copied blocks, shared exits", 6: "+ loops with two ways in", 7: "+ values on one path only" };
 	// what each profile's round trips are grouped by: a level, a luau release, or (in a tier with
 	// neither) the profile itself
-	const kind = broken ? "b" : matrix ? "k" : obfuscated ? "o" : transformed ? "x" : spoofed ? "s" : null;
+	// rosetta-8's tiers mix several kinds, so there it's always the profile, with what it adds
+	const mixed = ["correct", "hostile", "recovery"].includes(data.suite.tier);
+	const kind = mixed ? null : broken ? "b" : matrix ? "k" : obfuscated ? "o" : transformed ? "x" : spoofed ? "s" : null;
+	const ADDS = {
+		e2: "globals watched", k590: "luau 0.590", k663: "luau 0.663", r1: "has to read like the original", y1: "types have to come back",
+		x1: "registers, no-ops, junk", x2: "+ blocks, swaps", x3: "junk and fake branches", x4: "+ fake branches, lying debug info", x6: "+ copied blocks, loops with two ways in", x7: "+ values on one path only",
+		s1: "the builtin isn't the call", s3: "+ its arguments and skip lie", s4: "+ every hint lies",
+	};
+	const adds = p => p.split("+").slice(1).map(a => ADDS[a]).filter(Boolean).join(", ") || (mixed ? "as roblox runs it" : "");
 	const levelOf = data.profiles.map(p => kind ? (new RegExp(`\\+${kind}(\\d+)`).exec(p)?.[1] || "") : p);
 	let levelCard = "";
 	if (levelOf.some(l => l)) {
 		const by = {};
 		for (const s of data.sections) for (const t of s.tests) [...t.results].forEach((v, j) => {
 			const l = levelOf[j];
-			if (!l || v === "u") return;
+			if (!l || UNCOUNTED.has(v)) return;
 			by[l] ??= { passed: 0, total: 0 };
 			by[l].total++;
 			if (v === "p") by[l].passed++;
@@ -289,7 +310,7 @@ function sidePanel(data, check, bytes, source) {
 			s: "the bytecode's hints were made to lie at these levels, and what the spoofed bytecode does in a safe environment is what counts: see the readme's spoof tier.",
 		}[kind] || '<span class="keep">O</span> is the optimization level and <span class="keep">g</span> the debug level each program was compiled at; anything after a + is what the tier adds.';
 		levelCard = `<div class="card"><h4>by ${title}</h4><div class="bars">${order.map(l => `
-			<div><div class="bar-label"><span class="${kind ? "" : "keep mono"}">${esc(label(l))}</span><span>${by[l].passed} / ${by[l].total}</span></div>
+			<div><div class="bar-label"><span class="${kind ? "" : "keep mono"}">${esc(label(l))}${mixed ? ` <small>${esc(adds(l))}</small>` : ""}</span><span>${by[l].passed} / ${by[l].total}</span></div>
 			<div class="track2"><i data-w="${pct(by[l])}%"></i></div></div>`).join("")}</div>
 			<p class="note">${note}</p></div>`;
 	}
@@ -300,8 +321,9 @@ function sidePanel(data, check, bytes, source) {
 		<div class="card edge ${check.state}">
 			<div class="verify ${check.state}">${glyph}<div><h3>${title}</h3><p>${text}</p>${problems}${unknown}</div></div>
 			${ring(p / 100, fmtPct(p))}
+			${data.ranking && data.suite.tier !== "malformed" ? `<p class="note under-ring" title="${esc(rankingText(data))}">ranking: passes, less half of one for each wrong output, private programs included. the score is below.</p>` : ""}
 			<div class="score"><b>${data.score.passed.toLocaleString()}</b> / ${data.score.total.toLocaleString()}</div>
-			${data.private ? `<p class="note" title="programs from a secret seed, and the cases that take input run on secret inputs: not in the score above, the fingerprint or the gallery">private: ${data.private.score.passed.toLocaleString()} / ${data.private.score.total.toLocaleString()} (${fmtPct(pct(data.private.score))}) · key <span class="mono">${esc(data.private.key)}</span></p>` : ""}
+			${data.private ? `<p class="note" title="programs from a secret seed, and the cases that take input run on secret inputs: not in the score above, the fingerprint or the gallery${data.ranking ? ", but in the ranking" : ""}">private: ${data.private.score.passed.toLocaleString()} / ${data.private.score.total.toLocaleString()} (${fmtPct(pct(data.private.score))}) · key <span class="mono" title="${esc(data.private.key)}">${esc(data.private.key.length > 16 ? `${data.private.key.slice(0, 16)}…` : data.private.key)}</span></p>` : ""}
 			${verdictLine}${callsLine}${againLine}
 			<div class="meta">
 				<div>${icon("chip")}decompiler<span><a class="dc-open" href="${esc(dcHref)}" title="who makes it, where to get it, and its history">${esc(data.decompiler.name)}${data.decompiler.version ? ` <span class="keep" style="color:var(--text-muted);font-weight:400">${esc(data.decompiler.version)}</span>` : ""}${icon("info")}</a></span></div>
@@ -316,7 +338,7 @@ function sidePanel(data, check, bytes, source) {
 		<div class="card"><h4>by section</h4><div class="bars">${bars}</div>
 			<div class="legend" style="margin-top:16px">
 				<span><i class="dot p"></i>pass</span><span><i class="dot w"></i>wrong / doesn't recompile / crashed</span>
-				<span><i class="dot r"></i>refused</span><span><i class="dot u"></i>unusable input</span>
+				<span><i class="dot r"></i>refused</span>${missed ? '<span><i class="dot m"></i>not recovered</span>' : ""}<span><i class="dot u"></i>unusable input</span>${data.totals.not_run ? '<span title="the program says nothing at that profile, so it counts for nobody"><i class="dot n"></i>not run</span>' : ""}
 			</div>
 			<p class="note">each tile's bars are its profiles: <span class="keep">${data.profiles.map(esc).join(", ")}</span>.</p>
 		</div>
@@ -420,7 +442,7 @@ async function showPicker(error) {
 			index.results.map((r, i) => `<a class="tile rise pass" style="--i:${i + 3};height:46px" href="result?r=${encodeURIComponent(r.file.replace(/\.json$/, ""))}">
 				${icon("check", 'class="icon" style="fill:var(--accent)"')}
 				<span class="name" style="font-family:var(--ui)">${esc(r.decompiler)} <span class="keep" style="color:var(--text-dim)">${esc(r.version || "")}</span> · ${esc(r.tier)}</span>
-				<span class="count" style="color:var(--text-muted);font-variant-numeric:tabular-nums">${fmtPct(pct(r.score))}</span></a>`).join("");
+				<span class="count" style="color:var(--text-muted);font-variant-numeric:tabular-nums">${fmtPct(placed(r))}</span></a>`).join("");
 	}
 }
 
@@ -440,6 +462,12 @@ async function start() {
 			// a name, or <suite>/<name> for an archived result: nothing that climbs out of results/
 			const path = r ? `results/${r.replace(/[^\w./-]/g, "").split("/").filter(p => p && !p.startsWith(".")).join("/")}.json` : url;
 			const res = await fetch(path, { cache: "no-cache" });
+			if (!res.ok && r && !r.includes("/")) {
+				// a link from before its suite was archived: the newest archived run of that name
+				const { results } = await officialResults();
+				const moved = results.filter(x => x.archived && x.file.endsWith(`/${r}.json`)).sort((a, b) => b.created.localeCompare(a.created))[0];
+				if (moved) return location.replace(`result?${new URLSearchParams({ ...Object.fromEntries(params), r: moved.file.replace(/\.json$/, "") })}`);
+			}
 			if (!res.ok) throw new Error(`couldn't load ${r || url} (HTTP ${res.status})`);
 			galleryUrl = path.replace(/\.json(?=$|[?#])/, ".gallery.json");
 			return show(new Uint8Array(await res.arrayBuffer()), { file: path.split("/").pop() });

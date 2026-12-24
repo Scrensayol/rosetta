@@ -50,6 +50,30 @@ def pct(score):
     return score["passed"] / score["total"] * 100 if score["total"] else 0.0
 
 
+def placed(entry):
+    """What the leaderboard sorts by: the ranking from rosetta-8 on (the passes, less half of one for
+    every wrong output, private programs included), and the score before it."""
+    k = entry.get("ranking")
+    if not k or not k["total"]:
+        return pct(entry["score"])
+    return max(0.0, k["passed"] - k["wrong_costs"] * k["wrong"]) / k["total"] * 100
+
+
+# the order tiers are posted in; the rest follow by name
+TIERS = ["correct", "quick", "hostile", "recovery"]
+
+
+def crash_check(tier, rows):
+    """The malformed tier's results in one line: nearly everyone gets through all of it, so places
+    in it would say nothing."""
+    clean = [r for r in rows if r["score"]["passed"] == r["score"]["total"]]
+    rest = sorted((r for r in rows if r not in clean), key=lambda r: (-placed(r), r["decompiler"]))
+    lines = [f"a crash check, so no places. {len(clean)} of {len(rows)} got through all of it."]
+    if rest:
+        lines.append("crashed, hung or refused somewhere: " + ", ".join(f"[{r['decompiler']}]({page(r)}) ({r['score']['total'] - r['score']['passed']} of {r['score']['total']})" for r in rest))
+    return "\n".join(lines)
+
+
 def fmt_pct(v):
     # never round a miss up to 100%
     if v == 100:
@@ -79,30 +103,57 @@ def scores(before, after):
     for r in changed:
         groups.setdefault((suite_name(new, r), r["tier"], r["hash"]), []).append(r)
     embeds = []
-    for (suite, tier, hash), rows in sorted(groups.items(), key=lambda g: (g[0][0], g[0][1] != "quick")):
+    for (suite, tier, hash), rows in sorted(groups.items(), key=lambda g: (g[0][0], TIERS.index(g[0][1]) if g[0][1] in TIERS else len(TIERS), g[0][1])):
         board = sorted(
             (r for r in new["results"] if r["hash"] == hash and not r.get("archived")),
-            key=lambda r: (-pct(r["score"]), failures(r["totals"])),
+            key=lambda r: (-placed(r), failures(r["totals"])),
         )
+        ranked = any(r.get("ranking") for r in board)
+        if ranked and tier == "malformed":
+            embeds.append({
+                "title": f"{suite} · {tier} tier",
+                "url": f"{SITE}leaderboard?tier={tier}#board-band",
+                "color": ACCENT,
+                "description": crash_check(tier, rows)[:4000],
+                "footer": {"text": f"{len(board)} on the board · {after[:7]}"},
+            })
+            continue
         lines = []
         for r in sorted(rows, key=board.index):
             rank = board.index(r) + 1
             who = f"**{r['decompiler']}**" + (f" {r['version']}" if r.get("version") else "")
             s = r["score"]
-            line = (
-                f"#{rank} {who}: **{s['passed']:,} / {s['total']:,}** ({fmt_pct(pct(s))})"
-                f" · {failures(r['totals']):,} wrong · {r['totals'].get('refused', 0):,} refused · [result]({page(r)})"
-            )
+            t = r["totals"]
+            if r.get("ranking"):
+                failed = t.get("recompile_failed", 0) + t.get("decompile_failed", 0)
+                counts = [(t.get("mismatch", 0), "wrong"), (failed, "failed"), (t.get("refused", 0), "refused"), (t.get("missed", 0), "not recovered")]
+                line = (
+                    f"#{rank} {who}: **{fmt_pct(placed(r))}** · score {s['passed']:,} / {s['total']:,}"
+                    + "".join(f" · {n:,} {what}" for n, what in counts if n)
+                    + f" · [result]({page(r)})"
+                )
+            else:
+                line = (
+                    f"#{rank} {who}: **{s['passed']:,} / {s['total']:,}** ({fmt_pct(pct(s))})"
+                    f" · {failures(t):,} wrong · {t.get('refused', 0):,} refused · [result]({page(r)})"
+                )
+            # the hostile tier's hardest rewrite, passed in full
+            x7 = (r.get("levels") or {}).get("x7")
+            was_x7 = ((was.get(r["file"]) or {}).get("levels") or {}).get("x7")
+            if x7 and x7["total"] and x7["passed"] == x7["total"] and not (was_x7 and was_x7["passed"] == was_x7["total"]):
+                line += "\n**cleared x7**, the hardest rewrite: every round trip came back right"
             # the hard tier's top level, passed in full: the "can it run crysis" moment
-            x3 = (r.get("levels") or {}).get("3")
-            was_x3 = ((was.get(r["file"]) or {}).get("levels") or {}).get("3")
+            hard = tier.startswith("hard")
+            x3 = hard and (r.get("levels") or {}).get("3")
+            was_x3 = hard and ((was.get(r["file"]) or {}).get("levels") or {}).get("3")
             if x3 and x3["total"] and x3["passed"] == x3["total"] and not (was_x3 and was_x3["passed"] == was_x3["total"]):
                 line += "\n**cleared x3.** everyone else still gets killed there"
             prev = was.get(r["file"])
             if prev and prev["hash"] == r["hash"]:
                 delta = r["score"]["passed"] - prev["score"]["passed"]
                 pv = f" {prev['version']}" if prev.get("version") and prev.get("version") != r.get("version") else ""
-                line += f"\n-# was {prev['score']['passed']:,}{pv} ({'+' if delta >= 0 else ''}{delta:,})"
+                place = f"{fmt_pct(placed(prev))}, score " if r.get("ranking") else ""
+                line += f"\n-# was {place}{prev['score']['passed']:,}{pv} ({'+' if delta >= 0 else ''}{delta:,})"
             elif prev:
                 line += f"\n-# first run on {suite}"
             lines.append(line)

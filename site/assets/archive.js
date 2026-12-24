@@ -3,9 +3,10 @@
 
 nav("archive");
 
-// ?suite=rosetta-3&tier=full opens that board; plain "hard" (rosetta-1's name for hard-quick) still works
+// ?suite=rosetta-3&tier=full opens that board; plain "hard" (rosetta-1's name for hard-quick) still
+// works, and one of rosetta-8's tiers opens the older one closest to it
 const params = new URLSearchParams(location.search);
-const state = { suite: params.get("suite"), tier: ({ hard: "hard-quick" })[params.get("tier")] || params.get("tier") || "quick" };
+const state = { suite: params.get("suite"), tier: { hard: "hard-quick", ...TIER_BEFORE }[params.get("tier")] || params.get("tier") || "quick" };
 async function draw() {
 	const index = await officialResults();
 	const { suiteOf, suites } = suitesOf(index);

@@ -163,8 +163,12 @@ function constellation(canvas) {
 // ---- results ----
 const VERDICT = {
 	p: "pass", w: "wrong output", c: "doesn't recompile", f: "decompiler crashed", r: "refused", u: "unusable input",
+	m: "not recovered", n: "not run",
 };
 const FAILING = new Set(["w", "c", "f"]);
+// what counts for nobody: an input that doesn't work there, and a profile that would say nothing
+// about the program (no types to bring back, say)
+const UNCOUNTED = new Set(["u", "n"]);
 
 async function fetchJSON(path) {
 	const res = await fetch(path, { cache: "no-cache" });
@@ -215,20 +219,49 @@ function failures(totals) {
 	return (totals.mismatch || 0) + (totals.recompile_failed || 0) + (totals.decompile_failed || 0);
 }
 
+// What a result is placed by. From rosetta-8 on that's its ranking: the passes, less half of one
+// for every wrong output, over the public programs and the private ones together. Before, its score
+function placed(r) {
+	const k = r.ranking;
+	return k?.total ? (Math.max(0, k.passed - k.wrong_costs * k.wrong) / k.total) * 100 : pct(r.score);
+}
+const byPlace = (a, b) => placed(b) - placed(a) || failures(a.totals) - failures(b.totals);
+// With a ranking, wrong is only output that ran and did something else, since that's what it takes
+// points for; output that doesn't recompile and crashes are counted apart, as failed
+const wrongs = r => (r.ranking ? r.totals.mismatch || 0 : failures(r.totals));
+const failed = r => (r.ranking ? (r.totals.recompile_failed || 0) + (r.totals.decompile_failed || 0) : 0);
+// the tier a decompiler is summed up by
+const MAIN_TIERS = ["correct", "quick"];
+const mainTier = tiers => MAIN_TIERS.find(t => tiers.includes(t));
+
 // ---- leaderboard ----
 // results from different suites ran different programs, so a board shows one suite at a time: the
 // home page the newest, the archive page the older ones (kept under results/<suite>/)
 const suiteNumber = name => Number((name || "").match(/(\d+)$/)?.[1] || 0);
-// the tiers, grouped by what they ask of a decompiler
+// the tiers, grouped by what they ask of a decompiler: rosetta-8's first, then the older suites'.
+// malformed is in both and stands apart: it says who crashes, and nearly nobody does
 const TIER_GROUPS = [
+	["tiers", ["correct", "hostile", "recovery"]],
 	["core", ["quick", "full"]],
-	["robustness", ["spoof", "hard-quick", "hard-full", "obfuscated", "nightmare", "malformed"]],
+	["robustness", ["spoof", "hard-quick", "hard-full", "obfuscated", "nightmare"]],
 	["behavior", ["observed", "typed", "matrix", "readable"]],
+	["crash check", ["malformed"]],
 ];
+// the older tier each of rosetta-8's comes closest to, for links from before it and for scores
+// over the suites
+const TIER_BEFORE = { correct: "quick", hostile: "hard-quick", recovery: "readable" };
+const TIER_SINCE = {
+	quick: "correct", full: "correct", observed: "correct", matrix: "correct",
+	hard: "hostile", "hard-quick": "hostile", "hard-full": "hostile", spoof: "hostile", obfuscated: "hostile", nightmare: "hostile",
+	readable: "recovery", typed: "recovery",
+};
 const TIER_ORDER = TIER_GROUPS.flatMap(([, tiers]) => tiers);
 const tierGroup = t => TIER_GROUPS.find(([, tiers]) => tiers.includes(t))?.[0] || "other";
 // what each tier asks, under its board
 const TIER_NOTES = {
+	correct: "the correct tier runs what luau's compiler writes, today's and two older releases'. the output has to do what the original did, and at three of the profiles touch the same globals in the same order.",
+	hostile: "the hostile tier hands over bytecode no compiler wrote: x1 to x7 rewrite it so it looks different and does the same, s1 to s4 make its hints lie. what that bytecode does is what the decompile has to do.",
+	recovery: "in the recovery tier a pass also has to read like the original (size, nesting, loops, method calls, names) or bring its types back. output that does the right thing and falls short is not recovered: it costs the pass and nothing more.",
 	"hard-quick": "the hard tiers rewrite each program's bytecode before the decompiler sees it (same behavior, not the compiler's shapes): robustness, scored apart from quick and full.",
 	"hard-full": "the hard tiers rewrite each program's bytecode before the decompiler sees it (same behavior, not the compiler's shapes): robustness, scored apart from quick and full.",
 	obfuscated: "the obfuscated tier runs each program through an open-source obfuscator (prometheus) first: the decompiled vm has to still work, nobody has to deobfuscate it. scored apart.",
@@ -240,6 +273,9 @@ const TIER_NOTES = {
 	spoof: "the spoof tier makes the bytecode's hints lie: a fast call names a builtin the call after it doesn't load, its arguments aren't the call's, its skip lands past a later call, imports and loops say one thing and do another. it runs in a safe environment, as roblox runs scripts, and what the spoofed bytecode does is what the decompile has to do. scored apart.",
 	readable: "the readable tier also asks a pass to read like the original: at most 1.5x the tokens, no extra endless loops, no deeper nesting than 2 levels past the original, a similar shape, and (with debug names) 90% of the names back. scored apart.",
 };
+// rosetta-8's malformed tier asks one thing more than the older ones
+const MALFORMED_8 = "a crash check more than a score: the bytecode is broken on purpose, and a pass is ending on its own, refusing or not. the decompiler has to manage the program before it was broken too. web apis can only fail by hanging.";
+const tierNote = (tier, ranked) => (ranked && tier === "malformed" ? MALFORMED_8 : TIER_NOTES[tier] || "");
 // the tier chips, grouped, and on a phone the same choice as one dropdown
 function tierPicker(tiers, current) {
 	const groups = [...TIER_GROUPS.map(([g, ts]) => [g, ts.filter(t => tiers.includes(t))]), ["other", tiers.filter(t => !TIER_ORDER.includes(t))]].filter(([, ts]) => ts.length);
@@ -261,11 +297,20 @@ function renderBoard(el, index, state, { suites, suiteOf, archived = false, foot
 	const inSuite = index.results.filter(r => suiteOf(r) === state.suite);
 	const rank = t => (TIER_ORDER.includes(t) ? TIER_ORDER.indexOf(t) : TIER_ORDER.length);
 	const tiers = [...new Set(inSuite.map(r => r.tier))].sort((a, b) => rank(a) - rank(b) || a.localeCompare(b));
-	if (!tiers.includes(state.tier)) state.tier = tiers[0] || "quick";
+	if (!tiers.includes(state.tier)) state.tier = tiers[0] || "correct";
 	const tier = state.tier;
-	const rows = inSuite
-		.filter(r => r.tier === tier)
-		.sort((a, b) => pct(b.score) - pct(a.score) || failures(a.totals) - failures(b.totals));
+	const rows = inSuite.filter(r => r.tier === tier).sort(byPlace);
+	// with a ranking the public score gets its own column, and so does each way of not passing that
+	// anyone in the tier has
+	const ranked = rows.some(r => r.ranking);
+	const crashCheck = ranked && tier === "malformed";
+	const any = f => rows.some(r => f(r) > 0);
+	const missed = r => r.totals.missed || 0;
+	const calls = rows.some(r => (ranked ? r.same_calls?.total : r.same_calls));
+	const cols = {
+		score: ranked && !crashCheck, wrong: !crashCheck || any(wrongs), failed: ranked && any(failed),
+		refused: !crashCheck, missed: ranked && any(missed), calls,
+	};
 	const info = rows[0] ? index.suites[rows[0].hash] : null;
 	// a hard-tier row whose fingerprint isn't the newest run's ran on an older rewrite of the
 	// bytecode (rosetta-5 before transform-5 drew its x5 rewrites in a different order every run)
@@ -275,27 +320,27 @@ function renderBoard(el, index, state, { suites, suiteOf, archived = false, foot
 		<div class="board-head"><h3>suite <span class="keep">${esc(state.suite)}</span>${archived ? ' <small class="dim">archived</small>' : ""}</h3>
 			${suites.length > 1 ? `<div class="chips suite-chips">${suites.map(s => `<button class="chip ${s === state.suite ? "on" : ""}" data-suite="${esc(s)}">${esc(s)}</button>`).join("")}</div>` : ""}</div>
 		<div class="board-tiers">${tierPicker(tiers, tier)}</div>
-		${tier.startsWith("hard") ? topLevel(rows) : ""}
+		${tier.startsWith("hard") ? topLevel(rows) : tier === "hostile" ? topLevel(rows, "x") + topLevel(rows, "s") : ""}
 		<table>
-			<thead><tr><th class="rank">#</th><th>decompiler</th><th class="meter">round trips passed</th>
-				<th class="num">wrong</th><th class="num hide-sm">refused</th>${rows.some(r => r.same_calls) ? '<th class="num hide-sm" title="of the passes, how many also changed the same things through the same calls (table.insert, setmetatable, coroutines...) in the same order">same calls</th>' : ""}<th class="num hide-sm">time</th></tr></thead>
+			<thead><tr><th class="rank">#</th><th>decompiler</th><th class="meter${ranked ? " slim" : ""}"${cols.score ? ' title="passes, less half of one for every wrong output, over the public and the private programs"' : ""}>${cols.score ? "ranking" : "round trips passed"}</th>
+				${cols.score ? '<th class="num hide-sm" title="passes over the public programs, which anyone can rerun">score</th>' : ""}${cols.wrong ? '<th class="num">wrong</th>' : ""}${cols.failed ? `<th class="num${crashCheck ? "" : " hide-sm"}" title="output that doesn't recompile, a crash, or more than 30 seconds">failed</th>` : ""}${cols.refused ? '<th class="num hide-sm">refused</th>' : ""}${cols.missed ? '<th class="num hide-sm" title="does what the original did, but the readable source or the types the profile asks for didn\'t come back">not recovered</th>' : ""}${cols.calls ? '<th class="num hide-sm" title="of the passes, how many also changed the same things through the same calls (table.insert, setmetatable, coroutines...) in the same order">same calls</th>' : ""}<th class="num hide-sm">time</th></tr></thead>
 			<tbody>${rows.map((r, i) => {
-				const wrong = failures(r.totals), refused = r.totals.refused || 0;
+				const wrong = wrongs(r), refused = r.totals.refused || 0, broke = failed(r), short = missed(r);
 				// a tie shares its rank
-				const same = (a, b) => a && a.score.passed === b.score.passed && a.score.total === b.score.total && failures(a.totals) === failures(b.totals);
+				const same = (a, b) => a && placed(a) === placed(b) && failures(a.totals) === failures(b.totals);
+				const num = (n, cls, extra = "") => `<td class="num ${extra} ${n ? cls : "dim"}">${n.toLocaleString()}</td>`;
 				let rank = i;
 				while (rank > 0 && same(rows[rank - 1], r)) rank--;
 				return `<tr class="rise" style="--i:${i}" data-file="${esc(r.file.replace(/\.json$/, ""))}">
 					<td class="rank">${rank + 1}</td>
 					<td class="who"${r.options ? ` title="ran with: ${esc(r.options)}"` : ""}>${esc(r.decompiler)}<small class="keep">${esc(r.version || "")}</small>${stale(r) ? ' <small class="dim" title="ran on an older rewrite of the bytecode: before transform-5, the x5 level came out different every run. a rerun is pending, so compare it with the other rows loosely">old bytecode</small>' : ""}</td>
-					<td class="meter"><div class="meter-row"><div class="track2"><i data-w="${pct(r.score)}%"></i></div><b>${fmtPct(pct(r.score))}</b></div></td>
-					<td class="num ${wrong ? "bad" : "dim"}">${wrong.toLocaleString()}</td>
-					<td class="num hide-sm ${refused ? "warn" : "dim"}">${refused.toLocaleString()}</td>
-					${rows.some(r => r.same_calls) ? `<td class="num hide-sm dim">${r.same_calls?.total ? fmtPct(pct(r.same_calls)) : "-"}</td>` : ""}
+					<td class="meter"${r.ranking && cols.score ? ` title="${esc(rankingText(r))}"` : ""}><div class="meter-row"><div class="track2"><i data-w="${placed(r)}%"></i></div><b>${fmtPct(placed(r))}</b></div></td>
+					${cols.score ? `<td class="num hide-sm" title="${r.score.passed.toLocaleString()} / ${r.score.total.toLocaleString()}">${fmtPct(pct(r.score))}</td>` : ""}${cols.wrong ? num(wrong, "bad") : ""}${cols.failed ? num(broke, "bad", crashCheck ? "" : "hide-sm") : ""}${cols.refused ? num(refused, "warn", "hide-sm") : ""}${cols.missed ? num(short, "", "hide-sm") : ""}
+					${cols.calls ? `<td class="num hide-sm dim">${r.same_calls?.total ? fmtPct(pct(r.same_calls)) : "-"}</td>` : ""}
 					<td class="num hide-sm dim">${r.web ? "web api" : `${Number(r.seconds).toFixed(1)}s`}</td></tr>`;
-			}).join("") || '<tr><td colspan="7" class="dim" style="padding:18px 14px">no official results yet.</td></tr>'}</tbody>
+			}).join("") || '<tr><td colspan="10" class="dim" style="padding:18px 14px">no official results yet.</td></tr>'}</tbody>
 		</table>
-		<div class="board-foot">${info ? `${Object.entries(info.sections).map(([k, v]) => `${v.count} ${k}`).join(" · ")} · each at ${info.profiles} profiles. ` : ""}${archived ? "an older suite: its scores don't compare with the current one's. " : ""}${TIER_NOTES[tier] ? TIER_NOTES[tier] + " " : ""}time is the wall clock for the whole run on one machine; web apis are rate-limited, so theirs measures the network.${typeof foot === "function" ? foot(state) : foot}</div>`;
+		<div class="board-foot">${info ? `${Object.entries(info.sections).map(([k, v]) => `${v.count} ${k}`).join(" · ")} · each at ${info.profiles} profiles. ` : ""}${archived ? "an older suite: its scores don't compare with the current one's. " : ""}${tierNote(tier, ranked) ? tierNote(tier, ranked) + " " : ""}${cols.score ? "the ranking takes half a pass away for each wrong output and counts private programs too; the score and the other columns are the public programs alone. " : ""}time is the wall clock for the whole run on one machine; web apis are rate-limited, so theirs measures the network.${typeof foot === "function" ? foot(state) : foot}</div>`;
 	el.querySelectorAll("[data-suite]").forEach(b => b.addEventListener("click", () => { state.suite = b.dataset.suite; onChange(); }));
 	el.querySelectorAll("[data-tier]").forEach(b => b.addEventListener("click", () => { state.tier = b.dataset.tier; onChange(); }));
 	el.querySelector("[data-tier-select]")?.addEventListener("change", e => { state.tier = e.target.value; onChange(); });
@@ -304,17 +349,28 @@ function renderBoard(el, index, state, { suites, suiteOf, archived = false, foot
 	return { rows, info };
 }
 
-// the hard tier's top level (x3 in older suites, x5 from rosetta-5): cleared means every one of
-// its round trips passed
-function topLevel(rows) {
-	const top = String(Math.max(0, ...rows.flatMap(r => Object.keys(r.levels || {}).filter(k => /^\d+$/.test(k)).map(Number))));
+// the hard tier's top level (x3 in older suites, x5 from rosetta-5), or the hostile tier's of one
+// kind (x: rewritten, s: spoofed): cleared means every one of its round trips passed
+function topLevel(rows, kind = "") {
+	const is = new RegExp(`^${kind}\\d+$`);
+	const top = kind + Math.max(0, ...rows.flatMap(r => Object.keys(r.levels || {}).filter(k => is.test(k)).map(k => Number(k.slice(kind.length)))));
+	const name = kind ? top : `x${top}`;
 	const at = rows.filter(r => r.levels?.[top]?.total);
 	const cleared = at.filter(r => r.levels[top].passed === r.levels[top].total);
 	const best = at.slice().sort((a, b) => b.levels[top].passed - a.levels[top].passed)[0];
 	if (cleared.length) {
-		return `<div class="board-callout cleared">${icon("check")}<span><b>x${top} cleared</b> by ${cleared.map(r => esc(r.decompiler)).join(", ")}</span></div>`;
+		return `<div class="board-callout cleared">${icon("check")}<span><b>${name} cleared</b> by ${cleared.map(r => esc(r.decompiler)).join(", ")}</span></div>`;
 	}
-	return `<div class="board-callout">${icon("warn")}<span><b>x${top}:</b> everyone just gets fucking killed here${best && best.levels[top].passed ? ` <small>best so far: ${esc(best.decompiler)}, ${best.levels[top].passed} / ${best.levels[top].total}</small>` : ""}</span></div>`;
+	const sofar = best && best.levels[top].passed ? ` <small>best so far: ${esc(best.decompiler)}, ${best.levels[top].passed} / ${best.levels[top].total}</small>` : "";
+	// "everyone" only while the best of them gets less than half of it
+	const killed = !best || pct(best.levels[top]) < 50;
+	return `<div class="board-callout">${icon("warn")}<span><b>${name}:</b> ${killed ? "everyone just gets fucking killed here" : "nobody has cleared it yet"}${sofar}</span></div>`;
+}
+
+// a ranking spelled out, for tooltips
+function rankingText(r) {
+	const k = r.ranking;
+	return `${k.passed.toLocaleString()} passed, ${k.wrong.toLocaleString()} wrong at -${k.wrong_costs} each, of ${k.total.toLocaleString()} with the private programs`;
 }
 
 // The public half of the key official runs are signed with (bench --sign). A signed file carries
@@ -368,7 +424,7 @@ async function verify(bytes, data) {
 				if (!(l in VERDICT)) { problems.push(`${t.name}: unknown verdict '${l}'`); continue; }
 				const kind = letterKind[l] || l;
 				totals[kind] = (totals[kind] || 0) + 1;
-				if (l !== "u") score.total++;
+				if (!UNCOUNTED.has(l)) score.total++;
 				if (l === "p") score.passed++;
 			}
 		}
@@ -381,6 +437,14 @@ async function verify(bytes, data) {
 		problems.push(`claims ${data.score?.passed}/${data.score?.total}, its tests add up to ${overall.passed}/${overall.total}`);
 	for (const [kind, n] of Object.entries(data.totals || {}))
 		if ((totals[kind] || 0) !== n) problems.push(`claims ${n} ${kind.replace("_", " ")}, counts ${totals[kind] || 0}`);
+	// the ranking is the public programs, counted above, and what the private section claims
+	const k = data.ranking;
+	if (k) {
+		const p = data.private || { score: { passed: 0, total: 0 }, wrong: 0 };
+		const want = [overall.passed + p.score.passed, (totals.mismatch || 0) + p.wrong, overall.total + p.score.total];
+		if (k.passed !== want[0] || k.wrong !== want[1] || k.total !== want[2] || k.wrong_costs !== 0.5 || Math.abs(placed(data) - k.percent) > 0.006)
+			problems.push(`claims a ranking of ${k.percent}%, which its own numbers don't give`);
+	}
 
 	const suite = index.suites[data.suite?.hash];
 	if (suite) {

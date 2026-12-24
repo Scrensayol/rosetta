@@ -7,7 +7,7 @@ nav("decompilers");
 const safeLogo = p => /^assets\/logos\/[\w.-]+\.(svg|png)$/.test(p || "") ? p : null;
 const ACCESS = { web: "web", "local binary": "local", "self-hosted": "self-hosted" };
 // the tiers a card shows a bar for, when they've run
-const CARD_TIERS = ["quick", "full", "spoof", "hard-full", "obfuscated", "nightmare", "readable"];
+const CARD_TIERS = ["correct", "hostile", "recovery", "quick", "full", "spoof", "hard-full", "obfuscated", "nightmare", "readable"];
 const FILTERS = [
 	["all", () => true],
 	["web", c => c.info?.access === "web"],
@@ -24,10 +24,10 @@ function card(c, i, suite) {
 	const { name, info, live, last } = c;
 	const logo = safeLogo(info?.icon);
 	const by = names(info?.by);
-	// composite runs as two rows (its backends): the best of them speaks for the card
-	const best = t => live.filter(r => r.tier === t).sort((a, b) => pct(b.score) - pct(a.score))[0];
-	const quick = best("quick");
+	// one that has two rows on a tier (composite did, by backend): the best of them speaks for the card
+	const best = t => live.filter(r => r.tier === t).sort(byPlace)[0];
 	const tiers = new Set(live.map(r => r.tier));
+	const lead = best(mainTier([...tiers]));
 	const shown = CARD_TIERS.filter(t => tiers.has(t)).slice(0, 4);
 	const tags = [
 		info?.access && [ACCESS[info.access] || info.access, ""],
@@ -35,9 +35,9 @@ function card(c, i, suite) {
 		info?.pricing?.model && [info.pricing.model, info.pricing.model === "free" ? "ok" : ""],
 		aiLabel(info?.ai) && [aiLabel(info.ai), "dim"],
 	].filter(Boolean);
-	const score = quick
-		? `<span class="dcc-score"><b>${fmtPct(pct(quick.score))}</b><small>quick${twice(live, "quick") ? `, ${esc(quick.version)}` : ""}</small></span>`
-		: last ? `<span class="dcc-score old"><b>${fmtPct(pct(last.score))}</b><small>${esc(last.tier)} on ${esc(last.suite)}</small></span>` : "";
+	const score = lead
+		? `<span class="dcc-score"><b>${fmtPct(placed(lead))}</b><small>${esc(lead.tier)}${twice(live, lead.tier) ? `, ${esc(lead.version)}` : ""}</small></span>`
+		: last ? `<span class="dcc-score old"><b>${fmtPct(placed(last))}</b><small>${esc(last.tier)} on ${esc(last.suite)}</small></span>` : "";
 	return `<a class="dcc rise" style="--i:${i}" href="decompiler?name=${encodeURIComponent(name)}">
 		<div class="dcc-head">
 			${logo ? `<img class="dcc-logo" src="${esc(logo)}" alt="" loading="lazy">` : `<span class="dcc-mono">${esc(name[0])}</span>`}
@@ -47,7 +47,7 @@ function card(c, i, suite) {
 		${info?.about ? `<p class="dcc-about">${esc(info.about)}</p>` : `<p class="dcc-about dim">nothing listed about it yet.</p>`}
 		${tags.length ? `<div class="dcc-tags">${tags.map(([t, cls]) => `<span class="${cls}">${esc(t)}</span>`).join("")}</div>` : ""}
 		${shown.length ? `<div class="dcc-bars">${shown.map(t => {
-			const r = best(t), v = pct(r.score), wrong = failures(r.totals);
+			const r = best(t), v = placed(r), wrong = wrongs(r);
 			return `<div class="dcc-bar"><span>${esc(t)}</span><i><b style="width:${v}%"></b></i><span class="v">${fmtPct(v)}</span><span class="w${wrong ? " bad" : ""}">${wrong ? `${wrong.toLocaleString()} wrong` : ""}</span></div>`;
 		}).join("")}</div>` : `<div class="dcc-bars none">not on ${esc(suite)} yet${last ? `: its newest run is ${esc(last.suite)}'s` : ""}.</div>`}
 		<div class="dcc-foot"><span>${live.length ? `${tiers.size} tier${tiers.size === 1 ? "" : "s"} on ${esc(suite)}` : "no current run"}</span>${icon("arrow")}</div>
@@ -65,11 +65,11 @@ async function start() {
 	const cards = all.map(name => {
 		const runs = index.results.filter(r => r.decompiler === name);
 		const live = runs.filter(r => !r.archived && suiteName(r) === suite);
-		const newest = runs.filter(r => !live.includes(r)).sort((a, b) => suiteNumber(suiteName(b)) - suiteNumber(suiteName(a)) || (a.tier === "quick" ? -1 : b.tier === "quick" ? 1 : 0))[0];
+		const newest = runs.filter(r => !live.includes(r)).sort((a, b) => suiteNumber(suiteName(b)) - suiteNumber(suiteName(a)) || MAIN_TIERS.includes(b.tier) - MAIN_TIERS.includes(a.tier))[0];
 		return { name, info: Object.hasOwn(profiles, name) ? profiles[name] : null, live, last: newest && { ...newest, suite: suiteName(newest) } };
 	});
-	const quickOf = c => Math.max(-1, ...c.live.filter(r => r.tier === "quick").map(r => pct(r.score)));
-	cards.sort((a, b) => (b.live.length > 0) - (a.live.length > 0) || quickOf(b) - quickOf(a) || a.name.localeCompare(b.name));
+	const leadOf = c => Math.max(-1, ...c.live.filter(r => MAIN_TIERS.includes(r.tier)).map(placed));
+	cards.sort((a, b) => (b.live.length > 0) - (a.live.length > 0) || leadOf(b) - leadOf(a) || a.name.localeCompare(b.name));
 
 	const draw = () => {
 		const keep = (FILTERS.find(([f]) => f === filter) || FILTERS[0])[1];
