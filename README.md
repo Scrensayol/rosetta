@@ -37,9 +37,12 @@ switches, buffer writes) with the same arguments, in the same order. A program c
 result through different calls, so this is reported beside the score as "same calls" and doesn't
 change it. Pure functions aren't tracked, since the compiler folds some of them away.
 
-Every pass is decompiled a second time. A decompiler whose output changes from run to run has to
-be right every time, so a second output that's wrong turns the pass into a failure. One that's
-different but still right only shows beside the score, as "same output again".
+One pass in ten is decompiled a second time, always the same ones, and if any of those comes back
+different, every pass is. A decompiler whose output changes from run to run has to be right every
+time, so a second output that's wrong turns the pass into a failure. One that's different but still
+right only shows beside the score, as "same output again". Until 2026-12-27 every pass was
+decompiled twice, whatever came back. That was close to half of a good decompiler's requests, and in
+rosetta-8's first ten results it changed no public verdict, so those stand as they are.
 
 Two numbers come out of it. The **score** is passes out of the round trips that count, over the
 public programs, and anyone can rerun it. The **ranking** is what decompilers are placed by from
@@ -151,6 +154,17 @@ obfuscated tiers are too: they took more than a third of a full run's hours.
 name=...` records the settings a decompiler ran with, which the result page shows. `--gallery` also
 writes `<name>-<tier>.gallery.json`, with the source, output and where they differ for every
 failure, which the website shows in a failed test's "see why" panel.
+
+A whole tier can take a while, most of all through a web API with a rate limit:
+
+- `bench --quick` runs about 150 of a tier's round trips, always the same ones, for trying out a
+  change. It prints the ranking it points to and how far off that can be. It's no official result.
+- `bench --resume` goes on with a run that was stopped, if neither the command nor the suite changed
+  since. It can't tell when a web API's own decompiler did.
+- `retry <result> --decompiler name=command` reruns only what a result says didn't pass.
+
+The programs a run picks are kept in `~/.cache/rosetta` (or `ROSETTA_CACHE`), and so is what a
+stopped run got so far, private programs included.
 
 Other commands: `check` (cases only), `fuzz`, `mutate`, `gen`, `compile`, `transform-check`,
 `spoof-check`, `perfect-check`, `library-check`, `gallery`, plus `--reduce` to shrink a failing

@@ -1,5 +1,6 @@
 mod bench;
 mod bytecode;
+mod cache;
 mod chunk;
 mod decompiler;
 mod fidelity;
@@ -126,6 +127,21 @@ enum Command {
         /// this is for local decompilers, not rate-limited web APIs)
         #[arg(long, requires = "gallery")]
         reduce: bool,
+        /// About 150 round trips picked from the tier instead of all of them, for trying out a
+        /// change. An estimate: it's no official result, and it has no private section
+        #[arg(long, conflicts_with = "sign")]
+        quick: bool,
+        /// Go on with the same run where it was stopped: what the decompiler already answered isn't
+        /// asked again
+        #[arg(long)]
+        resume: bool,
+    },
+    /// Rerun only the round trips a result file says didn't pass, and say which do now
+    Retry {
+        result: PathBuf,
+        /// name=command, the decompiler to try
+        #[arg(long)]
+        decompiler: String,
     },
     /// Write the failure gallery for an existing result file, rerunning only its failed round
     /// trips with the same decompiler
@@ -292,9 +308,10 @@ fn main() -> ExitCode {
     }
 
     match Cli::parse().command {
-        Command::Bench { decompilers, tier, versions, options, out, upload, sign, gallery, reduce } => {
-            bench::run(&decompilers, tier, &versions, &options, &out, upload, sign, gallery, reduce)
+        Command::Bench { decompilers, tier, versions, options, out, upload, sign, gallery, reduce, quick, resume } => {
+            bench::run(&decompilers, tier, &versions, &options, &out, bench::Asked { upload, sign, gallery, reduce, quick, resume })
         }
+        Command::Retry { result, decompiler } => bench::retry(&result, &decompiler),
         Command::Gallery { result, decompiler, reduce } => bench::backfill(&result, &decompiler, reduce),
         Command::Sign { files } => {
             let mut failed = false;

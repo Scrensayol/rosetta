@@ -158,6 +158,17 @@ impl External {
         }
         Ok(External { name: name.to_string(), argv })
     }
+
+    // The command, with the size and time of every file it names: another stamp means the
+    // decompiler may answer differently now. What a web API runs behind it can't be seen from here
+    pub fn stamp(&self) -> String {
+        let file = |a: &String| {
+            let m = std::fs::metadata(a).ok()?;
+            let time = m.modified().ok()?.duration_since(std::time::UNIX_EPOCH).ok()?;
+            Some(format!("{} {}", m.len(), time.as_nanos()))
+        };
+        self.argv.iter().map(|a| format!("{a}\t{}\n", file(a).unwrap_or_default())).collect()
+    }
 }
 
 impl Decompiler for External {

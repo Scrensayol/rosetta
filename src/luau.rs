@@ -11,7 +11,7 @@ use mlua::{
     Lua, MultiValue, VmState,
     chunk::{ChunkMode, Compiler},
 };
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize)]
 pub struct Profile {
@@ -22,7 +22,7 @@ pub struct Profile {
 
 // Compiler options past -O and -g, which only the mutation fuzzer's --compile-options turns on.
 // Real scripts are compiled without them, so they're kept out of the default runs
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 pub struct Extra {
     // COVERAGE instructions: 1 per statement, 2 per expression too
     pub coverage: u8,

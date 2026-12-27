@@ -58,6 +58,9 @@ impl Verdict {
     }
 }
 
+// how the detail of a failure starts when only the second output was wrong
+pub const AGAIN: &str = "decompiled again, other output";
+
 // The reference is the original bytecode's behavior, never the source text: the output
 // has to recompile, at the same profile, into something that prints the same thing. A library
 // case's spec runs after the program both times
@@ -256,13 +259,13 @@ fn check_main(
                 Ok(b) => {
                     let got_again = got_run(&b);
                     if got_again != want {
-                        let detail = format!("decompiled again, other output, and wrong: {}", first_difference(&want, &got_again));
+                        let detail = format!("{AGAIN}, and wrong: {}", first_difference(&want, &got_again));
                         return Verdict { output: Some(again), want: Some(want), got: Some(got_again), ..Verdict::new(Kind::Mismatch, detail) };
                     }
                     Some(Err(first_text_difference(&output, &again)))
                 }
                 Err(e) => {
-                    let detail = format!("decompiled again, other output, which doesn't recompile: {e}");
+                    let detail = format!("{AGAIN}, which doesn't recompile: {e}");
                     return Verdict { output: Some(again), want: Some(want), ..Verdict::new(Kind::RecompileFailed, detail) };
                 }
             },

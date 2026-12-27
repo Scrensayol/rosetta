@@ -13,9 +13,10 @@ use std::{
 };
 
 use rayon::prelude::*;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use crate::{
+    cache::{self, Journal},
     decompiler::{Decompiler, External},
     gallery,
     generator::{self, Grammar},
@@ -39,6 +40,13 @@ const PRIVATE_KEPT: usize = 40;
 // what a wrong output costs in the ranking, in passes. A refusal or a crash costs nothing more than
 // the pass it isn't: whoever reads the output knows. Wrong code that looks right is worse than none
 const WRONG_COSTS: f64 = 0.5;
+// one pass in this many is decompiled a second time, and every pass is once one of them differs.
+// Until 2026-12-27 it was every pass: that was nearly half of all requests, and in rosetta-8's first
+// ten results it changed no verdict (one decompiler's output differed, on two passes in five)
+const AGAIN_ONE_IN: u64 = 10;
+// how many round trips bench --quick runs
+const QUICK: usize = 150;
+const QUICK_HASH: &str = "quick-";
 
 #[derive(Clone, Copy, PartialEq, Eq, clap::ValueEnum)]
 pub enum Tier {
@@ -73,7 +81,7 @@ impl Tier {
         }
     }
 
-    // whether every pass is decompiled a second time (see roundtrip::check_with)
+    // whether passes are decompiled a second time (see AGAIN_ONE_IN and roundtrip::check_with)
     fn twice(self) -> bool {
         self != Tier::Malformed
     }
@@ -148,12 +156,14 @@ fn not_run(program: &Program, profile: Profile) -> Option<&'static str> {
     None
 }
 
+#[derive(Serialize, Deserialize)]
 struct Program {
     name: String,
     about: Option<String>,
     source: String,
     extra: Extra,
     // a library case's spec, which runs after the program and grades it
+    #[serde(skip)]
     library: Option<Library>,
 }
 
@@ -226,8 +236,8 @@ struct TestOut {
     // profile -> where a pass's calls part ways with the original's
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     call_details: BTreeMap<String, String>,
-    // in the tiers that decompile every pass twice: one letter per profile, 's' where the second
-    // output was the same text, 'd' where it differed (and was still right), '-' otherwise
+    // in the tiers that decompile passes twice: one letter per profile, 's' where the second
+    // output was the same text, 'd' where it differed (and was still right), '-' for one that wasn't, or isn't a pass
     #[serde(skip_serializing_if = "String::is_empty")]
     stable: String,
     // profile -> where the second output differs from the first
@@ -264,7 +274,7 @@ struct BenchResult {
     totals: BTreeMap<Kind, usize>,
     // of the passes, how many also made the same calls that change things, in the same order
     same_calls: Score,
-    // in the tiers that decompile every pass twice, how many passes gave the same text again
+    // in the tiers that decompile passes twice, how many of those that were gave the same text again
     #[serde(skip_serializing_if = "Option::is_none")]
     same_output: Option<Score>,
     sections: Vec<SectionOut>,
@@ -431,28 +441,25 @@ fn sections(tier: Tier) -> Vec<Section> {
     }
 
     let seeds = FUZZ_START..FUZZ_START + POOL as u64;
-    let generated = seeds
-        .clone()
-        .into_par_iter()
-        .map(|seed| {
-            let (grammar, name) = generator::bench_program(seed);
-            (grammar, name, seed)
-        })
-        .map(|(grammar, name, seed)| Program {
-            name,
-            about: None,
-            source: generator::generate(seed, grammar).render(),
-            extra: Extra::default(),
-            library: None,
-        })
-        .collect::<Vec<_>>();
 
     let pool = cases.iter().map(|c| (c.name.clone(), c.source.clone())).collect::<Vec<_>>();
     let pool_hash = mutate::pool_hash(&pool);
-    let (mutants, _) = mutate::evolve(pool, MUTATION_SEED, POOL, false);
-    let mutants = spread(mutants, KEPT, |m| {
-        let source = m.file_text();
-        Program { name: m.name.clone(), about: Some(format!("{} of {}: {}", m.name, m.origin, m.ops.join(", "))), extra: m.extra, source, library: None }
+    // picking 60 programs out of 2,000 is most of what a run does before its first decompile
+    let (generated, mutants) = cache::picked("public", &pool_parts(&cases), || {
+        let generated = seeds
+            .clone()
+            .into_par_iter()
+            .map(|seed| {
+                let (grammar, name) = generator::bench_program(seed);
+                Program { name, about: None, source: generator::generate(seed, grammar).render(), extra: Extra::default(), library: None }
+            })
+            .collect::<Vec<_>>();
+        let (mutants, _) = mutate::evolve(pool, MUTATION_SEED, POOL, false);
+        let mutants = spread(mutants, KEPT, |m| {
+            let source = m.file_text();
+            Program { name: m.name.clone(), about: Some(format!("{} of {}: {}", m.name, m.origin, m.ops.join(", "))), extra: m.extra, source, library: None }
+        });
+        (hardest(generated, KEPT), mutants)
     });
 
     let mut library_dirs = fs::read_dir(Path::new(env!("CARGO_MANIFEST_DIR")).join("libraries"))
@@ -487,7 +494,6 @@ fn sections(tier: Tier) -> Vec<Section> {
         })
         .collect::<Vec<_>>();
 
-    let generated = hardest(generated, KEPT);
     let picked = format!(", the {KEPT} with the most bytecode features");
     let limits = crate::limits::programs()
         .into_iter()
@@ -589,10 +595,22 @@ pub fn print_commitment() -> ExitCode {
     }
 }
 
+fn pool_parts(cases: &[Program]) -> Vec<&[u8]> {
+    cases.iter().flat_map(|c| [c.name.as_bytes(), c.source.as_bytes()]).collect()
+}
+
 fn private_section(tier: Tier, secret: &str, public: &[Section]) -> Option<Section> {
     if tier == Tier::Malformed {
         return None;
     }
+    let cases = public.iter().find(|s| s.id == "cases").map(|s| &s.programs[..]).unwrap_or_default();
+    let mut parts = pool_parts(cases);
+    parts.push(secret.as_bytes());
+    let programs = cache::picked("private", &parts, || private_programs(secret, cases));
+    Some(Section { id: "private", title: "private", about: format!("{} programs from a secret seed", programs.len()), programs })
+}
+
+fn private_programs(secret: &str, cases: &[Program]) -> Vec<Program> {
     // a stream of its own for each kind of program
     let stream = |what: &str| crate::rng::Rng::new(u64::from_le_bytes(sha256(&format!("{SUITE} {what} {secret}"))[..8].try_into().unwrap()));
     let mut programs = Vec::new();
@@ -606,7 +624,6 @@ fn private_section(tier: Tier, secret: &str, public: &[Section]) -> Option<Secti
         })
         .collect::<Vec<_>>();
     programs.extend(hardest(generated, PRIVATE_KEPT).into_iter().enumerate().map(|(i, p)| Program { name: format!("private-g{}", i + 1), ..p }));
-    let cases = public.iter().find(|s| s.id == "cases").map(|s| &s.programs[..]).unwrap_or_default();
     let pool = cases.iter().map(|c| (c.name.clone(), c.source.clone())).collect::<Vec<_>>();
     let (mutants, _) = mutate::evolve(pool, stream("mutants").next(), PRIVATE_KEPT * 4, false);
     let mutants = spread(mutants, PRIVATE_KEPT, |m| Program { name: String::new(), about: None, extra: m.extra, source: m.file_text(), library: None });
@@ -625,7 +642,7 @@ fn private_section(tier: Tier, secret: &str, public: &[Section]) -> Option<Secti
             + "\n";
         programs.push(Program { name: format!("private-{}", case.name), about: None, source, extra: case.extra, library: None });
     }
-    Some(Section { id: "private", title: "private", about: format!("{} programs from a secret seed", programs.len()), programs })
+    programs
 }
 
 // the n mutants with the most bytecode features, in their original order, with one of every case
@@ -1014,7 +1031,49 @@ fn first_line(detail: &str) -> String {
     if line.len() > 240 { format!("{}...", &line[..line.floor_char_boundary(240)]) } else { line.to_string() }
 }
 
-pub fn run(specs: &[String], tier: Tier, versions: &[String], options: &[String], out: &Path, upload: bool, sign_results: bool, gallery: bool, reduce: bool) -> ExitCode {
+// bench's switches: see main.rs
+pub struct Asked {
+    pub upload: bool,
+    pub sign: bool,
+    pub gallery: bool,
+    pub reduce: bool,
+    pub quick: bool,
+    pub resume: bool,
+}
+
+// A number for a round trip that says nothing about it and never changes, to pick some of them by
+fn lot(what: &str, section: &Section, program: &Program, profile: Profile) -> u64 {
+    u64::from_le_bytes(sha256(&format!("{what} {} {} {profile}", section.id, program.name))[..8].try_into().unwrap())
+}
+
+// The round trips bench --quick runs: of every profile its share, by lot
+fn quick_jobs(jobs: &[(usize, usize, usize)], sections: &[Section], profiles: &[Profile]) -> Vec<bool> {
+    let program = |s: usize, p: usize| &sections[s].programs[p];
+    let runs = jobs.par_iter().map(|&(s, p, q)| not_run(program(s, p), profiles[q]).is_none()).collect::<Vec<_>>();
+    let total = runs.iter().filter(|r| **r).count();
+    let mut keep = vec![false; jobs.len()];
+    for (q, &profile) in profiles.iter().enumerate() {
+        let mut mine = (0..jobs.len()).filter(|&i| runs[i] && jobs[i].2 == q).collect::<Vec<_>>();
+        let share = (mine.len() * QUICK + total / 2) / total.max(1);
+        mine.sort_by_key(|&i| lot("quick", &sections[jobs[i].0], program(jobs[i].0, jobs[i].1), profile));
+        mine.into_iter().take(share).for_each(|i| keep[i] = true);
+    }
+    keep
+}
+
+// How far a quick ranking can be from the whole tier's, 19 times in 20: two standard errors of a
+// sample of n round trips out of all, and never less than what 0 failures in n still leaves open
+fn quick_error(ranking: &Ranking, all: usize) -> f64 {
+    let n = ranking.total.max(1) as f64;
+    let (p, w) = (ranking.passed as f64 / n, ranking.wrong as f64 / n);
+    let mean = p - WRONG_COSTS * w;
+    let spread = p + WRONG_COSTS * WRONG_COSTS * w - mean * mean;
+    let left = (1.0 - n / all.max(1) as f64).max(0.0);
+    100.0 * (2.0 * (spread.max(0.0) / n * left).sqrt()).max(3.0 / n * left)
+}
+
+pub fn run(specs: &[String], tier: Tier, versions: &[String], options: &[String], out: &Path, asked: Asked) -> ExitCode {
+    let Asked { upload, sign: sign_results, gallery, reduce, quick, resume } = asked;
     if specs.is_empty() {
         eprintln!("give at least one --decompiler name=command");
         return ExitCode::from(2);
@@ -1056,10 +1115,11 @@ pub fn run(specs: &[String], tier: Tier, versions: &[String], options: &[String]
 
     let started = Instant::now();
     let mut sections = sections(tier);
-    let hash = fingerprint(tier, &sections);
+    // a quick run isn't the suite, so its results don't carry the suite's hash
+    let hash = if quick { QUICK_HASH.to_string() } else { String::new() } + &fingerprint(tier, &sections);
     // (after the fingerprint: the private section is nobody else's to match)
-    let private_key = secret.as_deref().map(commitment);
-    if let Some(private) = secret.as_deref().and_then(|s| private_section(tier, s, &sections)) {
+    let private_key = secret.as_deref().filter(|_| !quick).map(commitment);
+    if let Some(private) = secret.as_deref().filter(|_| !quick).and_then(|s| private_section(tier, s, &sections)) {
         sections.push(private);
     }
     let tier_profiles = profiles(tier);
@@ -1078,29 +1138,64 @@ pub fn run(specs: &[String], tier: Tier, versions: &[String], options: &[String]
         .enumerate()
         .flat_map(|(s, section)| (0..section.programs.len()).flat_map(move |p| (0..per_program).map(move |q| (s, p, q))))
         .collect::<Vec<_>>();
-    for decompiler in &decompilers {
+    let kept = if quick { quick_jobs(&jobs, &sections, &tier_profiles) } else { vec![true; jobs.len()] };
+    let runnable = jobs.len() - if quick { jobs.par_iter().filter(|&&(s, p, q)| not_run(&sections[s].programs[p], tier_profiles[q]).is_some()).count() } else { 0 };
+    if quick {
+        println!("  quick: {} of its {runnable} round trips", kept.iter().filter(|k| **k).count());
+    }
+    let command_line = std::env::current_dir().unwrap_or_default();
+    for external in &decompilers {
+        let name = external.name().to_string();
+        let file_name: String = name.chars().map(|c| if c.is_ascii_alphanumeric() || c == '-' || c == '_' { c } else { '-' }).collect();
+        let path: PathBuf = out.join(format!("{file_name}-{}{}.json", tier.name(), if quick { "-quick" } else { "" }));
+        let place = fs::canonicalize(out).unwrap_or_else(|_| command_line.join(out)).join(path.file_name().unwrap_or_default());
+        let about_it = [version_of.get(&name), options_of.get(&name)].map(|t| t.cloned().unwrap_or_default());
+        let run = [hash.as_bytes(), private_key.as_deref().unwrap_or_default().as_bytes(), about_it[0].as_bytes(), about_it[1].as_bytes()];
+        let journal = match Journal::open(external, &[place.to_string_lossy().as_bytes()], &run, resume) {
+            Ok(j) => j,
+            Err(e) => {
+                eprintln!("{e}");
+                return ExitCode::from(2);
+            }
+        };
+        let decompiler = &journal;
+        if resume {
+            println!("  {name}: {} answers left from the run before", decompiler.known());
+        }
         let started = Instant::now();
-        let outcomes = jobs
-            .par_iter()
-            .map(|&(s, p, q)| {
-                let program = &sections[s].programs[p];
-                let profile = tier_profiles[q].with_program(program.extra);
-                let mut verdict = match not_run(program, tier_profiles[q]) {
-                    Some(why) => roundtrip::Verdict::new(Kind::NotRun, why),
-                    None => roundtrip::check_with(&program.source, program.library.as_ref(), profile, decompiler, twice),
-                };
-                let (kind, detail, quality, calls, stable) = (verdict.kind, std::mem::take(&mut verdict.detail), verdict.quality.take(), verdict.calls.take(), verdict.stable.take());
-                // without --reduce the verdict in hand is the entry; with it, only the failures that
-                // make the gallery are reduced, after the run
-                let entry = (gallery && kind.is_failure()).then(|| {
-                    verdict.detail = detail.clone();
-                    let section = &sections[s];
-                    let e = (!reduce).then(|| gallery::entry(section.id, &program.name, &program.source, program.library.as_ref(), profile, decompiler, verdict, false));
-                    (section.id, (s, p, q, e))
-                });
-                (kind, detail, quality, entry, calls, stable)
-            })
-            .collect::<Vec<_>>();
+        let judge = |i: usize, twice: bool| {
+            let (s, p, q) = jobs[i];
+            let program = &sections[s].programs[p];
+            let profile = tier_profiles[q].with_program(program.extra);
+            let mut verdict = match (kept[i], not_run(program, tier_profiles[q])) {
+                (false, _) => roundtrip::Verdict::new(Kind::NotRun, "not one of the quick run's"),
+                (_, Some(why)) => roundtrip::Verdict::new(Kind::NotRun, why),
+                _ => roundtrip::check_with(&program.source, program.library.as_ref(), profile, decompiler, twice),
+            };
+            let (kind, detail, quality, calls, stable) = (verdict.kind, std::mem::take(&mut verdict.detail), verdict.quality.take(), verdict.calls.take(), verdict.stable.take());
+            // without --reduce the verdict in hand is the entry; with it, only the failures that
+            // make the gallery are reduced, after the run
+            let entry = (gallery && kind.is_failure()).then(|| {
+                verdict.detail = detail.clone();
+                let section = &sections[s];
+                let e = (!reduce).then(|| gallery::entry(section.id, &program.name, &program.source, program.library.as_ref(), profile, decompiler, verdict, false));
+                (section.id, (s, p, q, e))
+            });
+            (i, (kind, detail, quality, entry, calls, stable))
+        };
+        // the ones picked for a second look go first, since they decide whether the rest get one
+        let (first, rest): (Vec<usize>, Vec<usize>) = (0..jobs.len()).partition(|&i| {
+            let (s, p, q) = jobs[i];
+            twice && lot("again", &sections[s], &sections[s].programs[p], tier_profiles[q]) % AGAIN_ONE_IN == 0
+        });
+        let mut outcomes = first.into_par_iter().map(|i| judge(i, true)).collect::<Vec<_>>();
+        let changes = outcomes.iter().any(|(_, o)| matches!(o.5, Some(Err(_))) || o.1.starts_with(roundtrip::AGAIN));
+        if changes {
+            println!("  {name}: its output isn't the same every time, so every pass is decompiled twice");
+        }
+        outcomes.par_extend(rest.into_par_iter().map(|i| judge(i, changes)));
+        outcomes.sort_by_key(|(i, _)| *i);
+        let outcomes = outcomes.into_iter().map(|(_, o)| o).collect::<Vec<_>>();
         let seconds = (started.elapsed().as_secs_f64() * 100.0).round() / 100.0;
 
         let mut next = outcomes.iter();
@@ -1190,7 +1285,6 @@ pub fn run(specs: &[String], tier: Tier, versions: &[String], options: &[String]
             Score { passed: overall.passed + hidden.0.passed, total: overall.total + hidden.0.total },
             totals.get(&Kind::Mismatch).copied().unwrap_or(0) + hidden.1,
         );
-        let name = decompiler.name().to_string();
         let result = BenchResult {
             format: "rosetta-result",
             schema: 1,
@@ -1212,8 +1306,6 @@ pub fn run(specs: &[String], tier: Tier, versions: &[String], options: &[String]
             quality: (!passes.is_empty()).then(|| Summary::of(&passes)),
             private,
         };
-        let file_name: String = name.chars().map(|c| if c.is_ascii_alphanumeric() || c == '-' || c == '_' { c } else { '-' }).collect();
-        let path: PathBuf = out.join(format!("{file_name}-{}.json", tier.name()));
         fs::write(&path, serde_json::to_string(&result).unwrap() + "\n").expect("write result");
         if gallery {
             let (kept, omitted) = gallery::cap(outcomes.into_iter().filter_map(|o| o.3).filter(|(id, _)| *id != "private").collect());
@@ -1247,7 +1339,14 @@ pub fn run(specs: &[String], tier: Tier, versions: &[String], options: &[String]
         if let Some(p) = &result.private {
             println!("  private: {}/{} ({:.1}%), {} wrong", p.score.passed, p.score.total, p.score.passed as f64 * 100.0 / p.score.total.max(1) as f64, p.wrong);
         }
-        println!("  ranking: {:.2} ({} passed, {} wrong at -{WRONG_COSTS} each, of {})", result.ranking.percent, result.ranking.passed, result.ranking.wrong, result.ranking.total);
+        if quick {
+            println!("  ranking: about {:.0}, give or take {:.0} (a quick run: {} passed, {} wrong at -{WRONG_COSTS} each, of {})", result.ranking.percent, quick_error(&result.ranking, runnable).ceil(), result.ranking.passed, result.ranking.wrong, result.ranking.total);
+        } else {
+            println!("  ranking: {:.2} ({} passed, {} wrong at -{WRONG_COSTS} each, of {})", result.ranking.percent, result.ranking.passed, result.ranking.wrong, result.ranking.total);
+        }
+        if resume {
+            println!("  {} answers came from the run before", decompiler.reused());
+        }
         if sign_results && let Err(e) = sign(&path) {
             eprintln!("  couldn't sign {}: {e}", path.display());
         }
@@ -1257,6 +1356,7 @@ pub fn run(specs: &[String], tier: Tier, versions: &[String], options: &[String]
                 Err(e) => eprintln!("  couldn't upload {}: {e}", path.display()),
             }
         }
+        journal.finish();
     }
     ExitCode::SUCCESS
 }
@@ -1358,50 +1458,105 @@ fn share(path: &Path, title: &str) -> Result<String, String> {
     Ok(format!("{SITE}result?rubis={id}"))
 }
 
-// `rosetta gallery`: the gallery for a result that already exists, from rerunning only the round
-// trips it says failed. The programs come from this build, so the suite hash has to match
-pub fn backfill(result: &Path, spec: &str, reduce: bool) -> ExitCode {
-    let fail = |e: String| {
-        eprintln!("{}: {e}", result.display());
-        ExitCode::from(2)
-    };
-    let data: serde_json::Value = match fs::read_to_string(result).map_err(|e| e.to_string()).and_then(|t| serde_json::from_str(&t).map_err(|e| e.to_string())) {
-        Ok(d) => d,
-        Err(e) => return fail(e),
-    };
-    let field = |path: &[&str]| path.iter().try_fold(&data, |v, k| v.get(k)).and_then(|v| v.as_str()).unwrap_or_default().to_string();
+struct Recorded {
+    data: serde_json::Value,
+    tier: Tier,
+    sections: Vec<Section>,
+    // the round trips that ended in a way the caller asked for: section, program, profile, verdict
+    jobs: Vec<(&'static str, (usize, usize, usize, Kind))>,
+}
+
+// A result file's round trips that ended in one of the ways asked for. The programs come from this
+// build, so the suite hash has to match
+fn recorded(result: &Path, wanted: impl Fn(Kind) -> bool) -> Result<Recorded, String> {
+    let data: serde_json::Value = serde_json::from_str(&fs::read_to_string(result).map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
+    let field = |path: &[&str]| path.iter().try_fold(&data, |v, k| v.get(k)).and_then(|v| v.as_str()).unwrap_or_default();
     if field(&["format"]) != "rosetta-result" {
-        return fail("not a rosetta result".into());
+        return Err("not a rosetta result".into());
     }
     if field(&["suite", "name"]) != SUITE {
-        return fail(format!("suite {}, but this build runs {SUITE}", field(&["suite", "name"])));
+        return Err(format!("suite {}, but this build runs {SUITE}", field(&["suite", "name"])));
     }
-    let Some(tier) = Tier::from_name(&field(&["suite", "tier"])) else { return fail("unknown tier".into()) };
+    let tier = Tier::from_name(field(&["suite", "tier"])).ok_or("unknown tier")?;
     let sections = sections(tier);
     let hash = fingerprint(tier, &sections);
-    if field(&["suite", "hash"]) != hash {
-        return fail(format!("suite hash {}, but this build's {} is {hash}", field(&["suite", "hash"]), tier.name()));
+    let given = field(&["suite", "hash"]);
+    if given.strip_prefix(QUICK_HASH).unwrap_or(given) != hash {
+        return Err(format!("suite hash {given}, but this build's {} is {hash}", tier.name()));
     }
-    let decompiler = match External::parse(spec) {
-        Ok(d) => d,
-        Err(e) => return fail(format!("--decompiler: {e}")),
-    };
-    let tier_profiles = profiles(tier);
+    let count = profiles(tier).len();
     let mut jobs = Vec::new();
     for section in data["sections"].as_array().into_iter().flatten() {
         let Some(s) = sections.iter().position(|x| Some(x.id) == section["id"].as_str()) else { continue };
         for test in section["tests"].as_array().into_iter().flatten() {
             let Some(p) = sections[s].programs.iter().position(|x| Some(x.name.as_str()) == test["name"].as_str()) else { continue };
-            for (q, l) in test["results"].as_str().unwrap_or_default().chars().enumerate() {
+            for (q, l) in test["results"].as_str().unwrap_or_default().chars().enumerate().take(count) {
                 if let Some(&(_, kind)) = LETTERS.iter().find(|(c, _)| *c == l)
-                    && kind.is_failure()
-                    && q < tier_profiles.len()
+                    && wanted(kind)
                 {
                     jobs.push((sections[s].id, (s, p, q, kind)));
                 }
             }
         }
     }
+    Ok(Recorded { data, tier, sections, jobs })
+}
+
+// `rosetta retry`: only what a result says didn't pass, refusals included, with the decompiler as it
+// is now. For whoever is fixing one: what passed before isn't looked at again
+pub fn retry(result: &Path, spec: &str) -> ExitCode {
+    let (Recorded { tier, sections, jobs, .. }, decompiler) =
+        match recorded(result, |k| k.is_failure() || k == Kind::Refused).and_then(|r| Ok((r, External::parse(spec).map_err(|e| format!("--decompiler: {e}"))?))) {
+            Ok(r) => r,
+            Err(e) => {
+                eprintln!("{}: {e}", result.display());
+                return ExitCode::from(2);
+            }
+        };
+    let tier_profiles = profiles(tier);
+    let started = Instant::now();
+    let verdicts = jobs
+        .par_iter()
+        .map(|&(_, (s, p, q, _))| {
+            let program = &sections[s].programs[p];
+            let verdict = roundtrip::check_with(&program.source, program.library.as_ref(), tier_profiles[q].with_program(program.extra), &decompiler, tier.twice());
+            (verdict.kind, first_line(&verdict.detail))
+        })
+        .collect::<Vec<_>>();
+    let word = |k: Kind| serde_json::to_value(k).unwrap().as_str().unwrap_or_default().replace('_', " ");
+    let mut fixed = 0;
+    for (&(id, (s, p, q, before)), (now, detail)) in jobs.iter().zip(&verdicts) {
+        let test = format!("{id}/{} {}", sections[s].programs[p].name, tier_profiles[q]);
+        if *now == Kind::Pass {
+            fixed += 1;
+            println!("  passes now   {test} (was {})", word(before));
+        } else if *now == before {
+            println!("  still        {test} {}: {detail}", word(before));
+        } else {
+            println!("  other        {test} was {}, now {}: {detail}", word(before), word(*now));
+        }
+    }
+    println!("{fixed} of {} pass now, in {:.1}s. What passed before wasn't rerun", jobs.len(), started.elapsed().as_secs_f64());
+    if fixed == jobs.len() { ExitCode::SUCCESS } else { ExitCode::FAILURE }
+}
+
+// `rosetta gallery`: the gallery for a result that already exists, from rerunning only the round
+// trips it says failed
+pub fn backfill(result: &Path, spec: &str, reduce: bool) -> ExitCode {
+    let fail = |e: String| {
+        eprintln!("{}: {e}", result.display());
+        ExitCode::from(2)
+    };
+    let Recorded { data, tier, sections, jobs } = match recorded(result, Kind::is_failure) {
+        Ok(r) => r,
+        Err(e) => return fail(e),
+    };
+    let field = |a: &str, b: &str| data[a][b].as_str().unwrap_or_default().to_string();
+    let decompiler = match External::parse(spec) {
+        Ok(d) => d,
+        Err(e) => return fail(format!("--decompiler: {e}")),
+    };
+    let tier_profiles = profiles(tier);
     let (jobs, omitted) = gallery::cap(jobs);
     let started = Instant::now();
     println!("rerunning {} failed round trips of {} ({} past the per-section cap left out)", jobs.len(), result.display(), omitted.values().sum::<usize>());
@@ -1421,9 +1576,9 @@ pub fn backfill(result: &Path, spec: &str, reduce: bool) -> ExitCode {
         })
         .collect::<Vec<_>>();
     let changed = entries.iter().filter(|e| e.recorded.is_some()).count();
-    let suite = SuiteInfo { name: SUITE, tier: tier.name(), hash };
+    let suite = SuiteInfo { name: SUITE, tier: tier.name(), hash: field("suite", "hash") };
     let path = gallery_path(result);
-    let count = write_gallery(&path, &suite, &field(&["decompiler", "name"]), reduce, entries, omitted);
+    let count = write_gallery(&path, &suite, &field("decompiler", "name"), reduce, entries, omitted);
     println!("{count} failures -> {} ({changed} ended differently this time) in {:.1}s", path.display(), started.elapsed().as_secs_f64());
     ExitCode::SUCCESS
 }
