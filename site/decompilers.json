@@ -212,5 +212,63 @@
 		"use": [{ "label": "website", "url": "https://kiet1308.github.io/Tovek" }, { "label": "github", "url": "https://github.com/Kiet1308/Tovek" }],
 		"access": "local binary",
 		"pricing": { "model": "free" }
+	},
+	"unreadable": {
+		"icon": "assets/logos/unreadable.svg",
+		"about": "a luau decompiler you use from the web, its api or an executor.",
+		"released": "august 23, 2026",
+		"site": "https://unreadable.gg",
+		"open_source": false,
+		"use": [
+			{ "label": "website", "url": "https://unreadable.gg" },
+			{ "label": "api", "url": "https://unreadable.gg/docs/api" }
+		],
+		"access": "web",
+		"pricing": { "model": "freemium" },
+		"plans": [
+			{
+				"name": "free",
+				"price": "$0",
+				"period": "no account",
+				"features": [
+					["whole files", "up to 64 KiB"],
+					["larger files", "in part, up to 8 MiB"],
+					["decompiles a day", "100"],
+					["at once", "2"]
+				]
+			},
+			{
+				"name": "pro",
+				"price": "$5",
+				"period": "30 days",
+				"highlight": true,
+				"features": [
+					["whole files", "up to 8 MiB"],
+					["decompiles a day", "about 12,000"],
+					["at once", "16"]
+				]
+			},
+			{
+				"name": "max",
+				"price": "$15",
+				"period": "30 days",
+				"features": [
+					["whole files", "up to 8 MiB"],
+					["decompiles a day", "about 60,000"],
+					["at once", "128"]
+				]
+			},
+			{
+				"name": "ultra",
+				"price": "$50",
+				"period": "30 days",
+				"features": [
+					["whole files", "up to 8 MiB"],
+					["decompiles a day", "about 280,000"],
+					["at once", "no limit"]
+				]
+			}
+		],
+		"plans_note": "paid in usdc on base. plans don't renew by themselves."
 	}
 }
