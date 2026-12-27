@@ -2,9 +2,9 @@
   "results": [
     {
       "file": "sunberry-correct.json",
-      "sha256": "4dd703a2a6e3c0ae2ac934257402dc9e1e3801e18d24fad055555b1c9e0e5e6a",
+      "sha256": "8a66c4f0d08f2f8f8ca95221b9c18b1c91e24ac386fa8ec7c1996bef7cc20961",
       "decompiler": "sunberry",
-      "version": "0.6.0",
+      "version": "0.8.1",
       "options": null,
       "tier": "correct",
       "hash": "849afec07b983ef1",
@@ -40,11 +40,11 @@
         "total": 1163
       },
       "same_output": {
-        "passed": 1163,
-        "total": 1163
+        "passed": 107,
+        "total": 107
       },
-      "created": "2026-12-24T15:14:03Z",
-      "seconds": 43.26,
+      "created": "2026-12-27T05:52:30Z",
+      "seconds": 28.02,
       "web": false,
       "archived": false,
       "levels": null
@@ -489,9 +489,9 @@
     },
     {
       "file": "sunberry-hostile.json",
-      "sha256": "2a234bb23997e4b3837237244b73ebe0783ddfd9b06d81470aada74900ff6cf4",
+      "sha256": "ded9ef56977b46bf927053d1063aea5b0c14799b4bf319cbe9a8fd0f03dbf736",
       "decompiler": "sunberry",
-      "version": "0.6.0",
+      "version": "0.8.1",
       "options": null,
       "tier": "hostile",
       "hash": "25664e88017c8b3b",
@@ -522,15 +522,15 @@
         "not_run": 7
       },
       "same_calls": {
-        "passed": 1457,
+        "passed": 1460,
         "total": 1543
       },
       "same_output": {
-        "passed": 1546,
-        "total": 1546
+        "passed": 154,
+        "total": 154
       },
-      "created": "2026-12-24T15:16:56Z",
-      "seconds": 161.94,
+      "created": "2026-12-27T05:55:03Z",
+      "seconds": 153.58,
       "web": false,
       "archived": false,
       "levels": {
@@ -1304,6 +1304,55 @@
       }
     },
     {
+      "file": "sunberry-recovery.json",
+      "sha256": "e9cbfc311b32dbcbef212a68f42469c7a3f5ad9f9222eb0948cc8370a027ab8b",
+      "decompiler": "sunberry",
+      "version": "0.8.1",
+      "options": null,
+      "tier": "recovery",
+      "hash": "a00b9749f3f52c0f",
+      "score": {
+        "passed": 735,
+        "total": 840
+      },
+      "ranking": {
+        "passed": 1084,
+        "wrong": 3,
+        "total": 1230,
+        "wrong_costs": 0.5,
+        "percent": 88.01
+      },
+      "private": {
+        "score": {
+          "passed": 349,
+          "total": 390
+        },
+        "wrong": 0,
+        "key": "05037513650a05fa6135f3639435a1d3a739004b54865c9eb0aba934399e86ec",
+        "programs": 84
+      },
+      "totals": {
+        "pass": 735,
+        "refused": 4,
+        "mismatch": 3,
+        "missed": 98,
+        "not_run": 140
+      },
+      "same_calls": {
+        "passed": 730,
+        "total": 735
+      },
+      "same_output": {
+        "passed": 81,
+        "total": 81
+      },
+      "created": "2026-12-27T05:55:38Z",
+      "seconds": 34.38,
+      "web": false,
+      "archived": false,
+      "levels": null
+    },
+    {
       "file": "composite-recovery.json",
       "sha256": "ab3daf946ff28f35c8cf86cd97d9e8ef85620d476b90c9a40f535be5a4f00215",
       "decompiler": "composite",
@@ -1397,55 +1446,6 @@
       "created": "2026-12-23T23:33:38Z",
       "seconds": 630.75,
       "web": true,
-      "archived": false,
-      "levels": null
-    },
-    {
-      "file": "sunberry-recovery.json",
-      "sha256": "5c4e439f8a05f83a4fb92404fa663ab280e3b8101b3dfab5f4fcf3a7c68a69af",
-      "decompiler": "sunberry",
-      "version": "0.6.0",
-      "options": null,
-      "tier": "recovery",
-      "hash": "a00b9749f3f52c0f",
-      "score": {
-        "passed": 686,
-        "total": 840
-      },
-      "ranking": {
-        "passed": 1012,
-        "wrong": 3,
-        "total": 1230,
-        "wrong_costs": 0.5,
-        "percent": 82.15
-      },
-      "private": {
-        "score": {
-          "passed": 326,
-          "total": 390
-        },
-        "wrong": 0,
-        "key": "05037513650a05fa6135f3639435a1d3a739004b54865c9eb0aba934399e86ec",
-        "programs": 84
-      },
-      "totals": {
-        "pass": 686,
-        "refused": 4,
-        "mismatch": 3,
-        "missed": 147,
-        "not_run": 140
-      },
-      "same_calls": {
-        "passed": 682,
-        "total": 686
-      },
-      "same_output": {
-        "passed": 686,
-        "total": 686
-      },
-      "created": "2026-12-24T15:17:49Z",
-      "seconds": 42.37,
-      "web": false,
       "archived": false,
       "levels": null
     },
@@ -2149,9 +2149,9 @@
     },
     {
       "file": "sunberry-malformed.json",
-      "sha256": "ce6390162eafc09cee0ca766cc6c13049114634528ad8813213d7d6e745e1460",
+      "sha256": "ea2f57368dd945ac0b5a6c5dd6683be33acd112b5e6c855776bdc862f0a5f75a",
       "decompiler": "sunberry",
-      "version": "0.6.0",
+      "version": "0.8.1",
       "options": null,
       "tier": "malformed",
       "hash": "9a813604d720e50b",
@@ -2175,8 +2175,8 @@
         "total": 0
       },
       "same_output": null,
-      "created": "2026-12-24T15:17:57Z",
-      "seconds": 7.84,
+      "created": "2026-12-27T05:55:39Z",
+      "seconds": 1.13,
       "web": false,
       "archived": false,
       "levels": {
